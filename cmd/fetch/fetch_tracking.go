@@ -40,31 +40,9 @@ func RefreshCherry(ctx context.Context, client *github.Client, config *cmd.Confi
 		}
 	}
 
-	// Sync all tracked PRs with GitHub (including those without labels anymore)
-	for i := range config.TrackedPRs {
-		trackedPR := &config.TrackedPRs[i]
-		// If PR is in search results, use that data
-		if pr, found := prByNumber[trackedPR.Number]; found {
-			if syncBranchesWithGitHub(config, pr) {
-				configUpdated = true
-			}
-		} else {
-			// PR not in search results - must have no cherry-pick labels
-			// Create empty PR struct to sync (will remove all pending/failed branches)
-			emptyPR := github.PR{
-				Number:        trackedPR.Number,
-				CherryPickFor: []string{}, // No labels
-			}
-			if syncBranchesWithGitHub(config, emptyPR) {
-				configUpdated = true
-			}
-		}
-	}
-
-	// Remove PRs with no branches left
-	prsRemoved := removeEmptyPRs(config)
-	if prsRemoved > 0 {
-		slog.Info("Removed PRs with no branches", "count", prsRemoved)
+	// Sync all tracked PRs with GitHub labels (including those without
+	// labels anymore) and drop PRs left with no branches.
+	if syncAllWithLabels(config, prByNumber) {
 		configUpdated = true
 	}
 
@@ -88,6 +66,13 @@ func RefreshCherry(ctx context.Context, client *github.Client, config *cmd.Confi
 		if updateTrackerIssues(ctx, config, client) {
 			configUpdated = true
 		}
+
+		// The status check above may have reverted a branch to failed (its
+		// cherry-pick PR was closed without merging). If that branch's label
+		// is already gone, drop it now rather than on the next fetch.
+		if syncAllWithLabels(config, prByNumber) {
+			configUpdated = true
+		}
 	}
 
 	if configUpdated || newPRsAdded > 0 {
@@ -97,6 +82,35 @@ func RefreshCherry(ctx context.Context, client *github.Client, config *cmd.Confi
 	}
 
 	return nil
+}
+
+// syncAllWithLabels reconciles every tracked PR's branches with the
+// cherry-pick labels GitHub currently reports (a PR absent from the search
+// results has no labels), then drops PRs left with no branches. Returns
+// true if anything changed.
+func syncAllWithLabels(config *cmd.Config, prByNumber map[int]github.PR) bool {
+	updated := false
+
+	for i := range config.TrackedPRs {
+		trackedPR := &config.TrackedPRs[i]
+		pr, found := prByNumber[trackedPR.Number]
+		if !found {
+			// Not in the search results, so no cherry-pick labels remain;
+			// syncing against an empty label set removes pending/failed
+			// branches.
+			pr = github.PR{Number: trackedPR.Number, CherryPickFor: []string{}}
+		}
+		if syncBranchesWithGitHub(config, pr) {
+			updated = true
+		}
+	}
+
+	if prsRemoved := removeEmptyPRs(config); prsRemoved > 0 {
+		slog.Info("Removed PRs with no branches", "count", prsRemoved)
+		updated = true
+	}
+
+	return updated
 }
 
 // fetchPRsFromGitHub fetches PRs from GitHub API
@@ -249,9 +263,22 @@ func determineBranchStatus(ctx context.Context, cherryPick github.CherryPickPR, 
 		}
 	}
 
+	return pickPRBranchStatus(prDetails)
+}
+
+// pickPRBranchStatus maps a cherry-pick PR's GitHub state onto a branch
+// status. A cherry-pick PR that was closed without merging no longer counts
+// as picked: the branch reverts to failed so it needs a decision again (pick
+// it again, or remove the cherry-pick label to drop the branch). The closed
+// PR is kept in the PR field so status can explain the state and so the
+// state merge can tell this deliberate regression from a stale snapshot.
+func pickPRBranchStatus(prDetails *github.PR) cmd.BranchStatus {
 	status := cmd.BranchStatusPicked
-	if prDetails.Merged {
+	switch {
+	case prDetails.Merged:
 		status = cmd.BranchStatusMerged
+	case prDetails.ClosedWithoutMerge():
+		status = cmd.BranchStatusFailed
 	}
 
 	return cmd.BranchStatus{

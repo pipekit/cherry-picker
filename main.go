@@ -44,6 +44,7 @@ instant.`,
 	rootCmd.AddCommand(newMergeCmd(&configFile))
 	rootCmd.AddCommand(newRetryCmd(&configFile))
 	rootCmd.AddCommand(newApproveCmd(&configFile))
+	rootCmd.AddCommand(newRebaseCmd(&configFile))
 	rootCmd.AddCommand(newMigrateCmd(&configFile))
 	rootCmd.AddCommand(newDaemonCmd(&configFile))
 

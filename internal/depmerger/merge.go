@@ -17,12 +17,22 @@ func MergePRs(ctx context.Context, client *github.Client, config *Config, prNumb
 		if err != nil {
 			return err
 		}
+		if pr.HasConflicts() {
+			return fmt.Errorf("PR #%d has merge conflicts; run 'rebase %d' first", prNumber, prNumber)
+		}
 		return mergeSinglePR(ctx, client, pr)
 	}
 
+	skipped := 0
 	merged := executeBulkPROperation(ctx, config, CIStatusPassing, func(ctx context.Context, pr *TrackedPR) error {
+		if pr.HasConflicts() {
+			skipped++
+			fmt.Printf("Skipping PR #%d: merge conflicts (run 'rebase %d')\n", pr.Number, pr.Number)
+			return nil
+		}
 		return mergeSinglePR(ctx, client, pr)
 	}, "merge")
+	merged -= skipped
 
 	if merged == 0 {
 		fmt.Println("No dependency PRs with passing CI found to merge.")

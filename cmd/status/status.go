@@ -239,9 +239,15 @@ func displayBranchStatus(branch string, status cmd.BranchStatus, config *cmd.Con
 	case cmd.BranchStatusPending:
 		fmt.Printf("  %-15s: ⏳ pending (bot hasn't attempted)\n", branch)
 	case cmd.BranchStatusFailed:
-		fmt.Printf("  %-15s: ❌ failed (bot couldn't cherry-pick)\n", branch)
-		// Show pick command for AI-assisted resolution
-		fmt.Printf("  %-15s  💡 %s%s pick %d %s\n", "", executablePath, configFlag, prNumber, branch)
+		if status.PR != nil && status.PR.Number != 0 {
+			prURL := fmt.Sprintf("https://github.com/%s/%s/pull/%d", config.Org, config.Repo, status.PR.Number)
+			fmt.Printf("  %-15s: ❌ closed (cherry-pick PR %s closed without merging)\n", branch, prURL)
+			fmt.Printf("  %-15s  💡 %s%s pick %d %s  (or remove the cherry-pick label to drop it)\n", "", executablePath, configFlag, prNumber, branch)
+		} else {
+			fmt.Printf("  %-15s: ❌ failed (bot couldn't cherry-pick)\n", branch)
+			// Show pick command for AI-assisted resolution
+			fmt.Printf("  %-15s  💡 %s%s pick %d %s\n", "", executablePath, configFlag, prNumber, branch)
+		}
 	case cmd.BranchStatusPicked:
 		if status.PR != nil {
 			prURL := fmt.Sprintf("https://github.com/%s/%s/pull/%d", config.Org, config.Repo, status.PR.Number)

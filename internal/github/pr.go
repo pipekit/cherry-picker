@@ -200,6 +200,7 @@ func (c *Client) GetPR(ctx context.Context, number int) (*PR, error) {
 		Title:    pr.GetTitle(),
 		URL:      pr.GetHTMLURL(),
 		SHA:      pr.GetMergeCommitSHA(),
+		State:    pr.GetState(),
 		Merged:   pr.MergedAt != nil,
 		CIStatus: "unknown", // CI status not fetched in simple PR fetch
 	}, nil
@@ -227,6 +228,7 @@ func (c *Client) GetPRWithDetails(ctx context.Context, number int) (*PR, error) 
 		Title:         pr.GetTitle(),
 		URL:           pr.GetHTMLURL(),
 		SHA:           pr.GetMergeCommitSHA(),
+		State:         pr.GetState(),
 		Merged:        pr.MergedAt != nil,
 		CIStatus:      ciResult.Status,
 		RunAttempt:    ciResult.RunAttempt,
@@ -309,11 +311,42 @@ func (c *Client) GetPRWithDetailsNoDCOFilter(ctx context.Context, number int) (*
 		Title:         pr.GetTitle(),
 		URL:           pr.GetHTMLURL(),
 		SHA:           sha,
+		State:         pr.GetState(),
 		Merged:        pr.MergedAt != nil,
+		Mergeable:     pr.Mergeable,
 		CIStatus:      ciResult.Status,
 		RunAttempt:    ciResult.RunAttempt,
 		FailingChecks: ciResult.FailingChecks,
 	}, nil
+}
+
+// GitHub computes mergeability lazily: a GET after the base branch has moved
+// returns null and triggers a background recompute, so a single fetch often
+// sees no answer. Poll a few times before giving up.
+const (
+	mergeableRetries    = 3
+	mergeableRetryDelay = 2 * time.Second
+)
+
+// GetPRMergeable returns whether GitHub can cleanly merge the PR, polling
+// briefly while GitHub computes it. Returns nil if it is still unknown after
+// the retries.
+func (c *Client) GetPRMergeable(ctx context.Context, number int) (*bool, error) {
+	for attempt := 0; ; attempt++ {
+		slog.Debug("GitHub API: Getting PR mergeability", "org", c.org, "repo", c.repo, "pr", number, "attempt", attempt)
+		pr, _, err := c.client.PullRequests.Get(ctx, c.org, c.repo, number)
+		if err != nil {
+			return nil, fmt.Errorf("failed to fetch PR #%d: %w", number, err)
+		}
+		if pr.Mergeable != nil || attempt == mergeableRetries {
+			return pr.Mergeable, nil
+		}
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(mergeableRetryDelay):
+		}
+	}
 }
 
 // IsPRApproved checks if a PR has at least one approval review

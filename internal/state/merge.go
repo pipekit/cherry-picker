@@ -19,11 +19,15 @@ import (
 // Deletions are handled asymmetrically. A fetch snapshot (MergeFetched) is a
 // full GitHub scrape, so a pending/failed branch absent from it means the
 // cherry-pick label was removed upstream — those are deleted, and PRs left
-// with no branches are dropped. Branches at picked or beyond are never
-// deleted, so a stale snapshot cannot erase a user action that landed
-// mid-tick. Command views (MergeCherryView) never remove entries, so their
-// merge stays purely additive and a concurrent daemon write survives a
-// long-running command's save.
+// with no branches are dropped; likewise a dependency PR absent from it was
+// closed without merging (or lost its label) and is deleted unless it is
+// already merged on disk. Branches at picked or beyond are never deleted, so
+// a stale snapshot cannot erase a user action that landed mid-tick. The one
+// permitted regression is picked → failed when the snapshot names the picked
+// branch's own cherry-pick PR as closed (see closesPickedPR). Command views
+// (MergeCherryView, MergeDepView) never remove entries, so their merge stays
+// purely additive and a concurrent daemon write survives a long-running
+// command's save.
 
 func branchRank(s cmd.BranchStatusType) int {
 	switch s {
@@ -48,7 +52,7 @@ func branchRank(s cmd.BranchStatusType) int {
 func (c *Config) MergeFetched(fetched *Config) {
 	c.applyShared(fetched.Org, fetched.Repo, fetched.LastFetchDate)
 	mergeCherrySection(&c.CherryPicks, fetched.CherryPicks, true)
-	mergeDepSection(&c.Dependencies, fetched.Dependencies)
+	mergeDepSection(&c.Dependencies, fetched.Dependencies, true)
 }
 
 // MergeCherryView overlays a mutated cherry-pick view onto the receiver.
@@ -66,7 +70,7 @@ func (c *Config) MergeCherryView(v *cmd.Config) {
 // MergeDepView overlays a mutated dependency view onto the receiver.
 func (c *Config) MergeDepView(v *depmerger.Config) {
 	c.applyShared(v.Org, v.Repo, v.LastFetchDate)
-	mergeDepSection(&c.Dependencies, DependencySection{TrackedPRs: v.TrackedPRs})
+	mergeDepSection(&c.Dependencies, DependencySection{TrackedPRs: v.TrackedPRs}, false)
 }
 
 func (c *Config) applyShared(org, repo string, date *time.Time) {
@@ -121,8 +125,9 @@ func mergeCherryTracked(cur, in []cmd.TrackedPR, authoritative bool) []cmd.Track
 		for name, inBranch := range inPR.Branches {
 			curBranch, exists := curPR.Branches[name]
 			// Take the incoming branch when it is at least as advanced as the
-			// current one; keep the current (more advanced) one otherwise.
-			if !exists || branchRank(inBranch.Status) >= branchRank(curBranch.Status) {
+			// current one, or when it records that the current cherry-pick PR
+			// was closed; keep the current (more advanced) one otherwise.
+			if !exists || branchRank(inBranch.Status) >= branchRank(curBranch.Status) || closesPickedPR(curBranch, inBranch) {
 				curPR.Branches[name] = inBranch
 			}
 		}
@@ -160,11 +165,22 @@ func mergeCherryTracked(cur, in []cmd.TrackedPR, authoritative bool) []cmd.Track
 	return kept
 }
 
-func mergeDepSection(cur *DependencySection, in DependencySection) {
-	cur.TrackedPRs = mergeDepTracked(cur.TrackedPRs, in.TrackedPRs)
+// closesPickedPR reports whether in records that cur's cherry-pick PR was
+// closed without merging: a failed status carrying the same PR number as the
+// current picked branch. This is the only permitted regression. Because the
+// snapshot names the exact PR it saw closed, a stale tick cannot use it to
+// undo a pick that created a different PR mid-tick.
+func closesPickedPR(cur, in cmd.BranchStatus) bool {
+	return cur.Status == cmd.BranchStatusPicked && cur.PR != nil &&
+		in.Status == cmd.BranchStatusFailed && in.PR != nil &&
+		in.PR.Number == cur.PR.Number
 }
 
-func mergeDepTracked(cur, in []depmerger.TrackedPR) []depmerger.TrackedPR {
+func mergeDepSection(cur *DependencySection, in DependencySection, authoritative bool) {
+	cur.TrackedPRs = mergeDepTracked(cur.TrackedPRs, in.TrackedPRs, authoritative)
+}
+
+func mergeDepTracked(cur, in []depmerger.TrackedPR, authoritative bool) []depmerger.TrackedPR {
 	index := make(map[int]int, len(cur))
 	for i := range cur {
 		index[cur[i].Number] = i
@@ -186,8 +202,28 @@ func mergeDepTracked(cur, in []depmerger.TrackedPR) []depmerger.TrackedPR {
 		curPR.CIStatus = inPR.CIStatus
 		curPR.RunAttempt = inPR.RunAttempt
 		curPR.FailingChecks = inPR.FailingChecks
+		curPR.Mergeable = inPR.Mergeable
 	}
-	return cur
+
+	if !authoritative {
+		return cur
+	}
+
+	// The incoming snapshot is a full scrape: a PR it no longer carries was
+	// closed without merging (or lost its label) and the refresh dropped it.
+	// Delete those, except PRs already merged on disk — a merge that landed
+	// mid-tick is a terminal user action and is never erased.
+	inNumbers := make(map[int]bool, len(in))
+	for _, inPR := range in {
+		inNumbers[inPR.Number] = true
+	}
+	kept := cur[:0]
+	for _, curPR := range cur {
+		if inNumbers[curPR.Number] || curPR.Merged {
+			kept = append(kept, curPR)
+		}
+	}
+	return kept
 }
 
 func mergeStringMap(cur, in map[string]string) map[string]string {

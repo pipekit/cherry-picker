@@ -13,7 +13,7 @@ Both subsystems share the `internal/github` API layer and are tracked in **one**
 
 A **`daemon`** command runs a background poller that re-scrapes both subsystems on an interval and writes the state file atomically, so interactive commands (`status`, `merge`, ...) read fresh data instantly. The unified state file is written atomically (temp + rename) and writers serialize via an advisory flock on a `<file>.lock` sidecar (`internal/lockfile`); readers are lock-free. A monotonic, PR-keyed merge (`internal/state/merge.go`) prevents a daemon tick from reverting a user action that lands mid-tick.
 
-Commands `fetch`, `status`, `merge`, and `retry` are **unified** and act across both subsystems (`merge`/`retry` dispatch by which section tracks the PR number, applying the correct DCO policy). `pick`/`summary` are cherry-pick only; `approve` is dependencies only. Use `cherry-picker migrate` to build the unified file from legacy `cherry-picks.yaml` + `dep-merger.yaml`.
+Commands `fetch`, `status`, `merge`, and `retry` are **unified** and act across both subsystems (`merge`/`retry` dispatch by which section tracks the PR number, applying the correct DCO policy). `pick`/`summary` are cherry-pick only; `approve` and `rebase` are dependencies only (`rebase` ticks Renovate's rebase/retry checkbox in the PR body to resolve merge conflicts). Use `cherry-picker migrate` to build the unified file from legacy `cherry-picks.yaml` + `dep-merger.yaml`.
 
 ## Build and Test Commands
 
@@ -50,7 +50,7 @@ make clean
 - `TrackedPR`: PR tracking with per-branch status
 - `BranchStatus`: Status types (pending, failed, picked, merged) and optional PR details
   - `pending`: Bot hasn't attempted cherry-pick yet
-  - `failed`: Bot attempted but failed (usually conflicts) - **pick command works on this status**
+  - `failed`: Bot attempted but failed (usually conflicts), or the cherry-pick PR was closed without merging (its number is kept in `pr`) - **pick command works on this status**
   - `picked`: Bot successfully created cherry-pick PR - **pick --force can amend these**
   - `merged`: Cherry-pick PR merged
 - `PickPR`: Cherry-pick PR details including number, title, and CI status
@@ -81,6 +81,7 @@ Each command is in its own package with a `New<Command>Cmd()` factory function:
     - `failed`: Bot attempted but failed
     - `picked`: Bot created PR successfully
     - `merged`: Cherry-pick PR merged
+  - A cherry-pick PR closed without merging reverts its branch to `failed`; removing the cherry-pick label then drops the branch (and the PR once no branches remain)
 - **pick**: AI-assisted cherry-pick for PRs that bots couldn't handle (bot failures)
   - **Normal mode**: Works on PRs with `failed` status (bot attempted but failed)
   - **Force mode** (`--force`): Amends existing bot-created PRs with `picked` status
@@ -173,6 +174,7 @@ dependencies:
       title: string
       ci_status: passing|failing|pending|unknown
       run_attempt: int
+      mergeable: bool  # only tracked while CI is passing; absent = unknown
       approved: bool
       merged: bool
 ```
@@ -197,12 +199,12 @@ Formerly the standalone `dep-merger` binary, now the `internal/depmerger` packag
 
 ### Exported operations (`internal/depmerger`)
 
-- `RefreshDeps(ctx, client, *Config)` — fetch open `type/dependencies` PRs, update CI/approval, mark closed PRs merged (no file I/O).
-- `MergePRs` / `RetryPRs` / `ApprovePRs(ctx, client, *Config, prNumber)` — bulk (prNumber 0) or single-PR operations.
+- `RefreshDeps(ctx, client, *Config)` — fetch open `type/dependencies` PRs, update CI/approval/mergeability (mergeability only tracked while CI is passing), mark externally merged PRs merged and drop PRs closed without merging (no file I/O).
+- `MergePRs` / `RetryPRs` / `ApprovePRs` / `RebasePRs(ctx, client, *Config, prNumber)` — bulk (prNumber 0) or single-PR operations. `RebasePRs` ticks Renovate's rebase/retry checkbox (`github.Client.TriggerRenovateRebase`) on conflicted PRs and resets their mergeability to unknown; bulk merge skips conflicted PRs.
 - `RenderStatus(w, *Config, execPath, configFlag, showMerged)` — the dependency section of `status`.
 - `FindTrackedPR(*Config, number)` — used by the unified `merge`/`retry` dispatch.
 
-These are invoked by the unified commands in the root `main` package: unified `merge`/`retry` dispatch to the cherry (`cmd/merge`.`Execute` / `cmd/retry`.`Execute`) or dependency path by PR number; `approve` is dependency-only; unified `fetch`/`daemon` call `internal/refresh.All`.
+These are invoked by the unified commands in the root `main` package: unified `merge`/`retry` dispatch to the cherry (`cmd/merge`.`Execute` / `cmd/retry`.`Execute`) or dependency path by PR number; `approve` and `rebase` are dependency-only; unified `fetch`/`daemon` call `internal/refresh.All`.
 
 ### Shared Infrastructure
 

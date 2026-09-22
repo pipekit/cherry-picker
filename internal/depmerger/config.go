@@ -43,8 +43,15 @@ type TrackedPR struct {
 	CIStatus      CIStatus `yaml:"ci_status"`
 	RunAttempt    int      `yaml:"run_attempt,omitempty"`
 	FailingChecks []string `yaml:"failing_checks,omitempty"` // Names of failing CI checks (only populated when CI is failing)
+	Mergeable     *bool    `yaml:"mergeable,omitempty"`      // Whether GitHub can cleanly merge; only tracked while CI is passing, nil = unknown
 	Approved      bool     `yaml:"approved,omitempty"`
 	Merged        bool     `yaml:"merged"`
+}
+
+// HasConflicts reports whether the PR is known to be unmergeable (merge
+// conflicts with its base branch).
+func (pr *TrackedPR) HasConflicts() bool {
+	return pr.Mergeable != nil && !*pr.Mergeable
 }
 
 // FindTrackedPR finds a tracked PR by number, or nil if not tracked.

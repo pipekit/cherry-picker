@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 	"sort"
+	"strings"
 
 	"github.com/alan/cherry-picker/internal/types"
 )
@@ -64,7 +65,10 @@ func displayPRStatus(w io.Writer, pr TrackedPR, config *Config, execPath, config
 	} else {
 		switch pr.CIStatus {
 		case CIStatusPassing:
-			if pr.Approved {
+			if pr.HasConflicts() {
+				fmt.Fprintf(w, "  Status: ✅ CI passing, ⚠️ merge conflicts\n")
+				fmt.Fprintf(w, "  💡 %s%s rebase %d\n", execPath, configFlag, pr.Number)
+			} else if pr.Approved {
 				fmt.Fprintf(w, "  Status: ✅ CI passing, approved\n")
 				fmt.Fprintf(w, "  💡 %s%s merge %d\n", execPath, configFlag, pr.Number)
 			} else {
@@ -93,6 +97,7 @@ func displayPRStatus(w io.Writer, pr TrackedPR, config *Config, execPath, config
 func displaySummary(w io.Writer, prs []TrackedPR) {
 	passing := 0
 	approved := 0
+	conflicting := 0
 	failing := 0
 	pending := 0
 	merged := 0
@@ -108,6 +113,9 @@ func displaySummary(w io.Writer, prs []TrackedPR) {
 			if pr.Approved {
 				approved++
 			}
+			if pr.HasConflicts() {
+				conflicting++
+			}
 		case CIStatusFailing:
 			failing++
 		case CIStatusPending:
@@ -117,11 +125,17 @@ func displaySummary(w io.Writer, prs []TrackedPR) {
 		}
 	}
 
+	var details []string
 	if approved > 0 {
-		fmt.Fprintf(w, "Summary: %d dependency PR(s) - %d passing (%d approved), %d failing, %d pending, %d merged\n",
-			len(prs), passing, approved, failing, pending, merged)
-	} else {
-		fmt.Fprintf(w, "Summary: %d dependency PR(s) - %d passing, %d failing, %d pending, %d merged\n",
-			len(prs), passing, failing, pending, merged)
+		details = append(details, fmt.Sprintf("%d approved", approved))
 	}
+	if conflicting > 0 {
+		details = append(details, fmt.Sprintf("%d need rebase", conflicting))
+	}
+	passingDetail := ""
+	if len(details) > 0 {
+		passingDetail = " (" + strings.Join(details, ", ") + ")"
+	}
+	fmt.Fprintf(w, "Summary: %d dependency PR(s) - %d passing%s, %d failing, %d pending, %d merged\n",
+		len(prs), passing, passingDetail, failing, pending, merged)
 }

@@ -8,11 +8,20 @@ type PR struct {
 	Title         string
 	URL           string
 	SHA           string
+	State         string // "open" or "closed" as reported by GitHub; merged PRs are also closed
 	Merged        bool
+	Mergeable     *bool    // Whether GitHub can cleanly merge the PR; nil while GitHub is still computing it
 	CIStatus      string   // "passing", "failing", "pending", or "unknown"
 	RunAttempt    int      // Maximum run_attempt from workflow runs (1 = first run, 2 = one retry, etc.)
 	FailingChecks []string // Names of failing CI checks (only populated when CIStatus is "failing")
 	CherryPickFor []string // Target branches extracted from cherry-pick/* labels
+}
+
+// ClosedWithoutMerge reports whether the PR was closed without being merged.
+// Search results do not carry State, so this is only meaningful for PRs
+// fetched individually (GetPR, GetPRWithDetails, ...).
+func (p *PR) ClosedWithoutMerge() bool {
+	return p.State == "closed" && !p.Merged
 }
 
 // Commit represents a commit from GitHub

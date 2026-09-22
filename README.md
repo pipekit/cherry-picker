@@ -100,9 +100,10 @@ This command will:
 - Check PR comments for bot-created cherry-pick PRs and failures (e.g., argo-cd-cherry-pick-bot)
 - Automatically add PRs to tracking with status:
   - **pending**: Bot hasn't attempted cherry-pick yet (label exists but no bot action)
-  - **failed**: Bot attempted cherry-pick but failed (e.g., due to conflicts)
+  - **failed**: Bot attempted cherry-pick but failed (e.g., due to conflicts), or the cherry-pick PR was closed without merging
   - **picked**: Bot successfully created cherry-pick PR
   - **merged**: Cherry-pick PR has been merged
+- Revert a branch to **failed** when its cherry-pick PR is closed without merging; removing the cherry-pick label then drops the branch (and the PR once no branches remain)
 - Update the last fetch date
 
 ### Cherry-Pick PRs (AI-Assisted)
@@ -523,10 +524,10 @@ Each tracked PR has per-branch status tracking:
 - **branches**: Map of target branch names to their status:
   - **status**: One of:
     - `pending`: Bot hasn't attempted cherry-pick yet
-    - `failed`: Bot attempted but failed (usually conflicts) - use `pick` command
+    - `failed`: Bot attempted but failed (usually conflicts), or the cherry-pick PR was closed without merging - use `pick` command
     - `picked`: Bot successfully created cherry-pick PR - use `pick --force` to amend
     - `merged`: Cherry-pick PR has been merged
-  - **pr**: Details of the cherry-pick PR (when status is `picked` or `merged`):
+  - **pr**: Details of the cherry-pick PR (when status is `picked` or `merged`; for `failed`, the cherry-pick PR that was closed without merging):
     - **number**: Cherry-pick PR number
     - **title**: Cherry-pick PR title
     - **ci_status**: CI status (`passing`, `failing`, `pending`, `unknown`)
@@ -585,7 +586,7 @@ This command will:
 - Search for open PRs with the `type/dependencies` label
 - Add new PRs to tracking with their CI status
 - Update CI status for already tracked PRs
-- Mark PRs as merged if they're no longer open
+- Mark PRs as merged if they were merged externally, and drop PRs that were closed without merging (or lost the label)
 
 ### Check Status
 
@@ -636,6 +637,19 @@ Squash and merge dependency PRs with passing CI:
 ./dep-merger merge            # Merge all PRs with passing CI
 ```
 
+PRs known to have merge conflicts are skipped; rebase them first.
+
+### Rebase Conflicted PRs
+
+Mergeability is tracked for otherwise-mergeable PRs (open, CI passing) during
+fetch. When such a PR has merge conflicts, ask Renovate to rebase it by
+ticking the rebase/retry checkbox in the PR body:
+
+```bash
+./dep-merger rebase 123       # Request a rebase of a specific PR
+./dep-merger rebase           # Rebase all PRs known to have merge conflicts
+```
+
 ## Command Reference
 
 ### config
@@ -669,6 +683,12 @@ Retry failed CI workflows:
 ### merge
 
 Squash and merge PRs with passing CI:
+
+- `--config, -c`: Configuration file path (default: "dep-merger.yaml")
+
+### rebase
+
+Ask Renovate to rebase conflicted PRs by ticking its rebase/retry checkbox:
 
 - `--config, -c`: Configuration file path (default: "dep-merger.yaml")
 

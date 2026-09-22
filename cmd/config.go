@@ -77,7 +77,7 @@ type TrackedPR struct {
 // BranchStatus represents the status of a PR for a specific target branch
 type BranchStatus struct {
 	Status BranchStatusType `yaml:"status"`
-	PR     *PickPR          `yaml:"pr,omitempty"` // Details of the cherry-pick PR (if picked or merged)
+	PR     *PickPR          `yaml:"pr,omitempty"` // Details of the cherry-pick PR (if picked or merged); for failed, the cherry-pick PR that was closed without merging
 }
 
 // PickPR represents the PR that was cherry-picked

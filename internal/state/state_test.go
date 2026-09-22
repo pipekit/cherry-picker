@@ -210,6 +210,24 @@ func TestMergeDepMonotonicFlagsAndFreshCI(t *testing.T) {
 	assert.Equal(t, 2, cur.Dependencies.TrackedPRs[1].Number, "new PR added")
 }
 
+func TestMergeDepTakesIncomingMergeability(t *testing.T) {
+	// Mergeability tracks GitHub truth like the CI fields: a fetch that saw the
+	// PR become conflicted (or a rebase that reset it to unknown) must win.
+	cur := &Config{Dependencies: DependencySection{TrackedPRs: []depmerger.TrackedPR{
+		{Number: 1, CIStatus: types.CIStatusPassing, Mergeable: new(true)},
+		{Number: 2, CIStatus: types.CIStatusPassing, Mergeable: new(false)},
+	}}}
+	fetched := &Config{Dependencies: DependencySection{TrackedPRs: []depmerger.TrackedPR{
+		{Number: 1, CIStatus: types.CIStatusPassing, Mergeable: new(false)},
+		{Number: 2, CIStatus: types.CIStatusPassing},
+	}}}
+
+	cur.MergeFetched(fetched)
+	require.NotNil(t, cur.Dependencies.TrackedPRs[0].Mergeable)
+	assert.False(t, *cur.Dependencies.TrackedPRs[0].Mergeable, "newly conflicted PR must be recorded")
+	assert.Nil(t, cur.Dependencies.TrackedPRs[1].Mergeable, "reset-to-unknown must be applied")
+}
+
 func TestViewsRoundTrip(t *testing.T) {
 	c := &Config{Org: "acme", Repo: "widget", CherryPicks: CherryPickSection{SourceBranch: "main"}}
 	cv := c.CherryView()
@@ -217,4 +235,90 @@ func TestViewsRoundTrip(t *testing.T) {
 	assert.Equal(t, "main", cv.SourceBranch)
 	dv := c.DepView()
 	assert.Equal(t, "widget", dv.Repo)
+}
+
+func TestMergeFetchedRegressesPickedBranchWhenPickPRClosed(t *testing.T) {
+	// The fetch saw cherry-pick PR 10 closed without merging and reports the
+	// branch as failed, naming that PR. This is the one allowed regression.
+	cur := &Config{CherryPicks: CherryPickSection{TrackedPRs: []cmd.TrackedPR{{
+		Number:   1,
+		Branches: map[string]cmd.BranchStatus{"release-3.6": {Status: cmd.BranchStatusPicked, PR: &cmd.PickPR{Number: 10}}},
+	}}}}
+	fetched := &Config{CherryPicks: CherryPickSection{TrackedPRs: []cmd.TrackedPR{{
+		Number:   1,
+		Branches: map[string]cmd.BranchStatus{"release-3.6": {Status: cmd.BranchStatusFailed, PR: &cmd.PickPR{Number: 10}}},
+	}}}}
+
+	cur.MergeFetched(fetched)
+	branch := cur.CherryPicks.TrackedPRs[0].Branches["release-3.6"]
+	assert.Equal(t, cmd.BranchStatusFailed, branch.Status)
+	require.NotNil(t, branch.PR)
+	assert.Equal(t, 10, branch.PR.Number, "closed PR is retained as evidence")
+}
+
+func TestMergeFetchedKeepsPickedBranchWhenDifferentPRClosed(t *testing.T) {
+	// A stale tick saw the old cherry-pick PR 10 closed, but the user picked
+	// again mid-tick and created PR 11; the new pick must survive.
+	cur := &Config{CherryPicks: CherryPickSection{TrackedPRs: []cmd.TrackedPR{{
+		Number:   1,
+		Branches: map[string]cmd.BranchStatus{"release-3.6": {Status: cmd.BranchStatusPicked, PR: &cmd.PickPR{Number: 11}}},
+	}}}}
+	fetched := &Config{CherryPicks: CherryPickSection{TrackedPRs: []cmd.TrackedPR{{
+		Number:   1,
+		Branches: map[string]cmd.BranchStatus{"release-3.6": {Status: cmd.BranchStatusFailed, PR: &cmd.PickPR{Number: 10}}},
+	}}}}
+
+	cur.MergeFetched(fetched)
+	branch := cur.CherryPicks.TrackedPRs[0].Branches["release-3.6"]
+	assert.Equal(t, cmd.BranchStatusPicked, branch.Status)
+	assert.Equal(t, 11, branch.PR.Number)
+}
+
+func TestMergeFetchedDropsClosedBranchWhenLabelRemoved(t *testing.T) {
+	// After the closed cherry-pick PR reverted the branch to failed, the label
+	// was removed upstream, so the snapshot no longer carries the branch or
+	// the PR; both must be dropped rather than retained as history.
+	cur := &Config{CherryPicks: CherryPickSection{TrackedPRs: []cmd.TrackedPR{{
+		Number:   1,
+		Branches: map[string]cmd.BranchStatus{"release-3.6": {Status: cmd.BranchStatusFailed, PR: &cmd.PickPR{Number: 10}}},
+	}}}}
+	fetched := &Config{CherryPicks: CherryPickSection{}}
+
+	cur.MergeFetched(fetched)
+	assert.Empty(t, cur.CherryPicks.TrackedPRs)
+}
+
+func TestMergeFetchedDropsDepPRAbsentFromSnapshot(t *testing.T) {
+	// The fetch dropped PR 1 (closed without merging). PR 3 was merged on disk
+	// mid-tick and is absent from the snapshot too, but a merge is a terminal
+	// user action and must survive.
+	cur := &Config{Dependencies: DependencySection{TrackedPRs: []depmerger.TrackedPR{
+		{Number: 1, CIStatus: types.CIStatusFailing},
+		{Number: 2, CIStatus: types.CIStatusPassing},
+		{Number: 3, CIStatus: types.CIStatusPassing, Merged: true},
+	}}}
+	fetched := &Config{Dependencies: DependencySection{TrackedPRs: []depmerger.TrackedPR{
+		{Number: 2, CIStatus: types.CIStatusPassing},
+	}}}
+
+	cur.MergeFetched(fetched)
+	require.Len(t, cur.Dependencies.TrackedPRs, 2)
+	assert.Equal(t, 2, cur.Dependencies.TrackedPRs[0].Number)
+	assert.Equal(t, 3, cur.Dependencies.TrackedPRs[1].Number)
+	assert.True(t, cur.Dependencies.TrackedPRs[1].Merged)
+}
+
+func TestMergeDepViewStaysAdditive(t *testing.T) {
+	// A command view (e.g. from approve) must not delete a PR a concurrent
+	// daemon tick added in the meantime.
+	cur := &Config{Dependencies: DependencySection{TrackedPRs: []depmerger.TrackedPR{
+		{Number: 1, CIStatus: types.CIStatusPassing},
+		{Number: 2, CIStatus: types.CIStatusPassing},
+	}}}
+	view := cur.DepView()
+	view.TrackedPRs = []depmerger.TrackedPR{{Number: 1, CIStatus: types.CIStatusPassing, Approved: true}}
+
+	cur.MergeDepView(view)
+	require.Len(t, cur.Dependencies.TrackedPRs, 2, "PR 2 written concurrently must survive a view save")
+	assert.True(t, cur.Dependencies.TrackedPRs[0].Approved)
 }
