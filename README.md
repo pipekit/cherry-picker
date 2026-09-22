@@ -36,51 +36,33 @@ make all
 
 This will format the code, run tests, and build the binary.
 
-## GitHub Token Setup
+## GitHub Authentication
 
-This tool requires a GitHub Personal Access Token (PAT) with specific permissions to interact with the GitHub API.
-
-### Required Permissions
-
-For **fine-grained personal access tokens**, the following repository permissions are required:
-
-- **Contents**: Read and Write
-- **Issues**: Read and Write
-- **Pull requests**: Read and Write  
-- **Actions**: Read and Write
-- **Metadata**: Read
-
-Fewer permissions can be granted but some features will not work. Issues Read/Write is for a future release/issue tracking feature.
-
-### Token Setup
-
-1. Create a fine-grained personal access token at: https://github.com/settings/personal-access-tokens/new
-2. Select the repository you want to manage cherry-picks for
-3. Grant the permissions listed above
-4. Export the token as an environment variable:
+This tool authenticates with your [GitHub CLI](https://cli.github.com/) login. There is no token flag or environment variable: every command asks `gh auth token` for the active login's token, and `GITHUB_TOKEN`/`GH_TOKEN` in the environment are ignored.
 
 ```bash
-export GITHUB_TOKEN="your_github_token_here"
+gh auth login
 ```
 
-### Permission Usage
+### Required Scopes
 
-- **Contents (Read+Write)**: Used to read repository files and perform merge operations
-- **Issues (Read+Write)**: Used to read PR metadata and update status
-- **Pull requests (Read+Write)**: Used to fetch PR details, create cherry-pick PRs, and merge PRs
-- **Actions (Read+Write)**: Used to retry failed CI workflows and check CI status
-- **Metadata (Read)**: Used to access repository metadata required for API operations
+The `gh` OAuth token needs the `repo` scope, which covers everything the tool does (reading and merging PRs, creating cherry-pick PRs, re-running workflows, commenting on tracker issues). The default `gh auth login` grants it. Check with:
 
-### Troubleshooting Merge Issues
+```bash
+gh auth status
+```
 
-If you can merge PRs in the GitHub UI but the `merge` command fails:
+If `repo` is missing, add it with `gh auth refresh --scopes repo`.
 
-1. **Check PAT Permissions**: Ensure your token has **Contents: Read and Write** permission (most common issue)
+### Troubleshooting Merge Failures
+
+If merges fail with permission errors:
+
+1. **Check the login**: `gh auth status` should show an active account with the `repo` scope
 2. **Verify Branch Protection**: Repository branch protection rules may block API merges while allowing UI merges
-3. **Organization Policies**: Some organizations restrict fine-grained PAT merge capabilities
-4. **Test with Classic PAT**: Try a classic PAT with `repo` scope to isolate permission issues
+3. **Organization SSO**: Organizations using SAML SSO require the `gh` token to be authorised for the org (`gh auth refresh` will prompt)
 
-**Common Error**: `403 Forbidden` or `merge not allowed` usually indicates missing **Contents** permission.
+**Common Error**: `403 Forbidden` or `merge not allowed` usually indicates the login lacks push access to the repository.
 
 ## Usage
 
@@ -108,7 +90,6 @@ See the [AI Assistant Setup](#ai-assistant-setup) section below for installation
 Fetch merged PRs from GitHub that have cherry-pick labels:
 
 ```bash
-export GITHUB_TOKEN="your_github_token"
 ./cherry-picker fetch
 ```
 
@@ -219,7 +200,7 @@ This command will:
 
 - Show all tracked PRs and their status across branches
 - Display pending (⏳), picked (✅/🔄), merged (✅) states
-- **Fetch PR details from GitHub** (when `GITHUB_TOKEN` is set):
+- **Fetch PR details from GitHub**:
   - PR title and GitHub URL
   - Merge status (✅ merged / ❌ not merged)
   - CI status (✅ passing / ❌ failing / 🔄 pending / ❓ unknown)
@@ -250,8 +231,6 @@ Add new feature (https://github.com/myorg/myrepo/pull/125)
 
 Summary: 2 PR(s), 1 pending, 1 failed, 3 completed (2 picked, 1 merged)
 ```
-
-**Note:** PR details are only fetched when `GITHUB_TOKEN` environment variable is set. Without it, only PR numbers are shown.
 
 ## Command Reference
 
@@ -599,8 +578,7 @@ When run from a git repository, org and repo are auto-detected from the git remo
 Fetch open PRs with the `type/dependencies` label from GitHub:
 
 ```bash
-export GITHUB_TOKEN="your_github_token"
-./dep-merger fetch
+./cherry-picker fetch
 ```
 
 This command will:

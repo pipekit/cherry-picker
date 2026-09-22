@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/alan/cherry-picker/cmd"
+	"github.com/alan/cherry-picker/internal/commands/commandstest"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -41,7 +42,7 @@ func TestNewFetchCmd(t *testing.T) {
 
 // TestFetchCmd_RunE_InvalidSinceDate tests error handling for invalid since date
 func TestFetchCmd_RunE_InvalidSinceDate(t *testing.T) {
-	t.Setenv("GITHUB_TOKEN", "test-token")
+	commandstest.StubToken(t, "test-token")
 
 	loadConfig := func(_ string) (*cmd.Config, error) {
 		return &cmd.Config{
@@ -67,7 +68,7 @@ func TestFetchCmd_RunE_InvalidSinceDate(t *testing.T) {
 
 // TestFetchCmd_RunE_ConfigLoadError tests error when config fails to load
 func TestFetchCmd_RunE_ConfigLoadError(t *testing.T) {
-	t.Setenv("GITHUB_TOKEN", "test-token")
+	commandstest.StubToken(t, "test-token")
 
 	loadConfig := func(_ string) (*cmd.Config, error) {
 		return nil, errors.New("config load error")
@@ -86,7 +87,7 @@ func TestFetchCmd_RunE_ConfigLoadError(t *testing.T) {
 
 // TestCommand_Init_NoToken tests initialization without GitHub token
 func TestCommand_Init_NoToken(t *testing.T) {
-	t.Setenv("GITHUB_TOKEN", "")
+	commandstest.StubNoToken(t)
 
 	loadConfig := func(_ string) (*cmd.Config, error) {
 		return &cmd.Config{
@@ -109,12 +110,12 @@ func TestCommand_Init_NoToken(t *testing.T) {
 
 	err := fetchCmd.Init(t.Context())
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "GITHUB_TOKEN environment variable is required")
+	require.ErrorIs(t, err, commandstest.ErrNoLogin)
 }
 
 // TestCommand_Run_InvalidDateFormat tests Run with invalid date format
 func TestCommand_Run_InvalidDateFormat(t *testing.T) {
-	t.Setenv("GITHUB_TOKEN", "test-token")
+	commandstest.StubToken(t, "test-token")
 
 	loadConfig := func(_ string) (*cmd.Config, error) {
 		return &cmd.Config{
@@ -145,7 +146,7 @@ func TestCommand_Run_InvalidDateFormat(t *testing.T) {
 
 // TestCommand_Init_LoadConfigError tests Init with config load failure
 func TestCommand_Init_LoadConfigError(t *testing.T) {
-	t.Setenv("GITHUB_TOKEN", "test-token")
+	commandstest.StubToken(t, "test-token")
 
 	loadConfig := func(_ string) (*cmd.Config, error) {
 		return nil, fmt.Errorf("config load error")

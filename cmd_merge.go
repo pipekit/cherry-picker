@@ -22,7 +22,7 @@ PRs in both subsystems. With a PR number, dispatches to whichever subsystem
 tracks it (cherry-pick or dependency). A target branch applies only to
 cherry-pick PRs.
 
-Requires GITHUB_TOKEN environment variable to be set.`,
+Authenticates with the gh CLI login (run "gh auth login" first).`,
 		Args:         cobra.RangeArgs(0, 2),
 		SilenceUsage: true,
 		RunE: func(cobraCmd *cobra.Command, args []string) error {

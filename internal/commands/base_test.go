@@ -36,7 +36,7 @@ func TestBaseCommand_Init(t *testing.T) {
 			wantErr: true,
 		},
 		{
-			name:  "missing github token",
+			name:  "no gh login",
 			token: "",
 			loadConfig: func(_ string) (*cmd.Config, error) {
 				return &cmd.Config{
@@ -50,7 +50,7 @@ func TestBaseCommand_Init(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			t.Setenv("GITHUB_TOKEN", tt.token)
+			stubToken(t, tt.token)
 
 			configFile := "test-config.yaml"
 			bc := &BaseCommand{
@@ -72,7 +72,7 @@ func TestBaseCommand_Init(t *testing.T) {
 }
 
 func TestBaseCommand_InitSetsFields(t *testing.T) {
-	t.Setenv("GITHUB_TOKEN", "test-token")
+	stubToken(t, "test-token")
 
 	expectedConfig := &cmd.Config{
 		Org:  "myorg",

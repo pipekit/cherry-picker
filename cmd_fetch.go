@@ -17,7 +17,7 @@ func newFetchCmd(configFile *string) *cobra.Command {
 merged PRs with cherry-pick/* labels and open PRs with the type/dependencies
 label. Partial results are saved even if one subsystem errors.
 
-Requires GITHUB_TOKEN environment variable to be set.`,
+Authenticates with the gh CLI login (run "gh auth login" first).`,
 		SilenceUsage: true,
 		RunE: func(cobraCmd *cobra.Command, _ []string) error {
 			ctx := cobraCmd.Context()

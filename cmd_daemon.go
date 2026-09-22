@@ -26,7 +26,7 @@ interval. After each tick the unified state file is updated atomically, so CLI
 commands (status, merge, ...) always read fresh data without waiting on GitHub.
 Runs in the foreground; stop with Ctrl-C.
 
-Requires GITHUB_TOKEN environment variable to be set.`,
+Authenticates with the gh CLI login (run "gh auth login" first).`,
 		SilenceUsage: true,
 		RunE: func(cobraCmd *cobra.Command, _ []string) error {
 			return runDaemon(cobraCmd.Context(), *configFile, interval)

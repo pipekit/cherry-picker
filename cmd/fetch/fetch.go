@@ -28,7 +28,7 @@ func NewFetchCmd(globalConfigFile *string, loadConfig func(string) (*cmd.Config,
 		Long: `Fetch new merged PRs from the source branch since the last fetch date
 (or a specified date) and interactively ask whether to pick or ignore each one.
 
-Requires GITHUB_TOKEN environment variable to be set.`,
+Authenticates with the gh CLI login (run "gh auth login" first).`,
 		SilenceUsage: true,
 		RunE: func(cobraCmd *cobra.Command, _ []string) error {
 			// Initialize base command

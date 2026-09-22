@@ -16,7 +16,7 @@ func newApproveCmd(configFile *string) *cobra.Command {
 PR number, approves all not-yet-approved dependency PRs with passing CI; with a
 PR number, approves that dependency PR. Useful for PRs with auto-merge enabled.
 
-Requires GITHUB_TOKEN environment variable to be set.`,
+Authenticates with the gh CLI login (run "gh auth login" first).`,
 		Args:         cobra.MaximumNArgs(1),
 		SilenceUsage: true,
 		RunE: func(cobraCmd *cobra.Command, args []string) error {

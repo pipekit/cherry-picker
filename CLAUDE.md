@@ -234,9 +234,10 @@ Tests use standard Go testing with dependency injection:
 - Pick command has separate `runPickForTest()` method that skips git operations
 - Test files: `*_test.go` alongside implementation files
 
-## Environment Variables
+## GitHub Authentication
 
-- `GITHUB_TOKEN`: Required for GitHub API operations (fine-grained PAT with Contents, PRs, Actions, Issues, Metadata permissions)
+- All GitHub API calls use the token from `gh auth token` (the user's GitHub CLI login), resolved in `internal/commands.InitializeGitHubClient`. `GITHUB_TOKEN`/`GH_TOKEN` are deliberately ignored: there is no environment override or fallback.
+- Tests stub the token source with `commandstest.StubToken` / `commandstest.StubNoToken` (`internal/commands/commandstest`, built on `commands.SetGitHubTokenSource`) instead of touching `gh`.
 
 ## AI Assistant Requirements
 

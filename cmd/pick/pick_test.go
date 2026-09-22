@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/alan/cherry-picker/cmd"
+	"github.com/alan/cherry-picker/internal/commands/commandstest"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -53,7 +54,7 @@ func TestPickCmd_RunE_InvalidPRNumber(t *testing.T) {
 
 // TestPickCmd_RunE_ConfigLoadError tests error when config fails to load
 func TestPickCmd_RunE_ConfigLoadError(t *testing.T) {
-	t.Setenv("GITHUB_TOKEN", "test-token")
+	commandstest.StubToken(t, "test-token")
 
 	loadConfig := func(_ string) (*cmd.Config, error) {
 		return nil, errors.New("config load error")
