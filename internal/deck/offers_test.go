@@ -1,0 +1,89 @@
+package deck_test
+
+import (
+	"slices"
+	"testing"
+
+	"github.com/alan/cherry-picker/cmd"
+	"github.com/alan/cherry-picker/internal/deck"
+	"github.com/alan/cherry-picker/internal/depmerger"
+	"github.com/alan/cherry-picker/internal/state"
+)
+
+func testState() *state.Config {
+	st := &state.Config{Org: "argoproj", Repo: "argo-workflows"}
+	st.Dependencies.TrackedPRs = []depmerger.TrackedPR{
+		{Number: 5, Title: "bump a", CIStatus: depmerger.CIStatusFailing, RunAttempt: 2, FailingChecks: []string{"e2e"}},
+		{Number: 4, Title: "bump b", CIStatus: depmerger.CIStatusPassing, Mergeable: new(true)},
+		{Number: 3, Title: "bump c", CIStatus: depmerger.CIStatusPassing, Mergeable: new(false)},
+		{Number: 2, Title: "bump d", CIStatus: depmerger.CIStatusPassing, Approved: true},
+		{Number: 1, Title: "bump e", CIStatus: depmerger.CIStatusPending},
+		{Number: 6, Title: "bump f", Merged: true},
+		{Number: 7, Title: "bump g", CIStatus: depmerger.CIStatusFailing, RunAttempt: 3},
+	}
+	st.CherryPicks.TrackedPRs = []cmd.TrackedPR{
+		{Number: 100, Title: "fix x", Branches: map[string]cmd.BranchStatus{
+			"release-3.7": {Status: cmd.BranchStatusFailed},
+			"release-3.6": {Status: cmd.BranchStatusPicked, PR: &cmd.PickPR{Number: 201, CIStatus: cmd.CIStatusPassing}},
+			"release-3.5": {Status: cmd.BranchStatusPending},
+		}},
+		{Number: 101, Title: "fix y", Branches: map[string]cmd.BranchStatus{
+			"release-3.7": {Status: cmd.BranchStatusPicked, PR: &cmd.PickPR{Number: 202, CIStatus: cmd.CIStatusFailing}},
+			"release-3.6": {Status: cmd.BranchStatusMerged},
+		}},
+	}
+	return st
+}
+
+func ids(cards []deck.Card) []string {
+	out := make([]string, len(cards))
+	for i, c := range cards {
+		out[i] = c.ID
+	}
+	return out
+}
+
+func TestDeps(t *testing.T) {
+	o := deck.Build(testState(), "/bin/cherry-picker", "/home/me/cp.yaml")
+	pre := "github-com-argoproj-argo-workflows-pull-"
+	want := []string{pre + "2", pre + "4", pre + "3", pre + "5", pre + "7"} // merge, approve+merge, rebase, retry, needs a look
+	if got := ids(o.Deps); !slices.Equal(got, want) {
+		t.Fatalf("deps = %v\nwant %v", got, want)
+	}
+	if c := o.Deps[3]; c.Status != "CI failing after 2 runs" || c.Note != "Failing: e2e." || c.Link != "https://github.com/argoproj/argo-workflows/pull/5" {
+		t.Errorf("failing card = %+v", c)
+	}
+	if args, ok := o.Command(pre+"4", "merge"); !ok || !slices.Equal(args, []string{"merge", "4"}) {
+		t.Errorf("merge 4 = %v %v", args, ok)
+	}
+	if c := o.Deps[4]; len(c.Actions) != 0 || c.Status != "CI failing after 3 runs: needs a look" {
+		t.Errorf("thrice-failed card = %+v", c)
+	}
+	if _, ok := o.Command(pre+"2", "approve"); ok {
+		t.Error("an approved PR offers approve")
+	}
+}
+
+func TestCherryPicks(t *testing.T) {
+	o := deck.Build(testState(), "/bin/cherry-picker", "/home/me/cp.yaml")
+	pre := "github-com-argoproj-argo-workflows-pull-"
+	want := []string{pre + "100-release-3-6", pre + "101-release-3-7", pre + "100-release-3-7"}
+	if got := ids(o.CherryPicks); !slices.Equal(got, want) {
+		t.Fatalf("cherry-picks = %v\nwant %v", got, want)
+	}
+	merge := o.CherryPicks[0]
+	if merge.Link != "https://github.com/argoproj/argo-workflows/pull/201" || merge.Actions[0].ID != "merge" {
+		t.Errorf("merge card = %+v", merge)
+	}
+	if args, _ := o.Command(merge.ID, "merge"); !slices.Equal(args, []string{"merge", "100", "release-3.6"}) {
+		t.Errorf("merge args = %v", args)
+	}
+	pick := o.CherryPicks[2]
+	if len(pick.Actions) != 1 || !slices.Equal(pick.Actions[0].Command,
+		[]string{"/bin/cherry-picker", "--config", "/home/me/cp.yaml", "pick", "100", "release-3.7"}) {
+		t.Errorf("pick card = %+v", pick)
+	}
+	if _, ok := o.Command(pick.ID, "pick"); ok {
+		t.Error("the daemon would run the interactive pick")
+	}
+}

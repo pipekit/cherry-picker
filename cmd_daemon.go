@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/alan/cherry-picker/internal/commands"
+	"github.com/alan/cherry-picker/internal/deck"
 	"github.com/alan/cherry-picker/internal/github"
 	"github.com/alan/cherry-picker/internal/refresh"
 	"github.com/alan/cherry-picker/internal/state"
@@ -17,6 +18,7 @@ import (
 
 func newDaemonCmd(configFile *string) *cobra.Command {
 	var interval time.Duration
+	var deckCfg deck.Config
 
 	daemonCmd := &cobra.Command{
 		Use:   "daemon",
@@ -26,19 +28,24 @@ interval. After each tick the unified state file is updated atomically, so CLI
 commands (status, merge, ...) always read fresh data without waiting on GitHub.
 Runs in the foreground; stop with Ctrl-C.
 
-Authenticates with the gh CLI login (run "gh auth login" first).`,
+Authenticates with the gh CLI login (run "gh auth login" first).
+
+With --deck-url (or CHERRY_PICKER_DECK_URL) set, it also offers what needs you
+to a Today deck as cards after every tick, and runs the actions pressed on them
+(merge, approve, rebase, retry). Sign in first with "cherry-picker deck login".`,
 		SilenceUsage: true,
 		RunE: func(cobraCmd *cobra.Command, _ []string) error {
-			return runDaemon(cobraCmd.Context(), *configFile, interval)
+			return runDaemon(cobraCmd.Context(), *configFile, interval, deckCfg)
 		},
 	}
 
 	daemonCmd.Flags().DurationVar(&interval, "interval", 5*time.Minute, "Polling interval between full scrapes")
+	addDeckFlags(daemonCmd, &deckCfg)
 
 	return daemonCmd
 }
 
-func runDaemon(parent context.Context, configFile string, interval time.Duration) error {
+func runDaemon(parent context.Context, configFile string, interval time.Duration, deckCfg deck.Config) error {
 	ctx, stop := signal.NotifyContext(parent, syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
@@ -54,11 +61,23 @@ func runDaemon(parent context.Context, configFile string, interval time.Duration
 
 	slog.Info("daemon starting", "config", configFile, "interval", interval.String())
 
+	d, err := newDeckLink(ctx, deckCfg, configFile)
+	if err != nil {
+		return err
+	}
+
 	// Immediate full scrape, then on the interval.
 	daemonTick(ctx, client, configFile)
+	d.sync(ctx)
 
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
+	// Actions pressed on the deck are picked up much sooner than a tick.
+	claims := time.NewTicker(30 * time.Second)
+	defer claims.Stop()
+	if !d.enabled() {
+		claims.Stop()
+	}
 
 	for {
 		select {
@@ -67,6 +86,13 @@ func runDaemon(parent context.Context, configFile string, interval time.Duration
 			return nil
 		case <-ticker.C:
 			daemonTick(ctx, client, configFile)
+			d.sync(ctx)
+		case <-claims.C:
+			if d.runClaims(ctx) {
+				// Show the outcome on the deck straight away.
+				daemonTick(ctx, client, configFile)
+				d.sync(ctx)
+			}
 		}
 	}
 }

@@ -47,6 +47,7 @@ instant.`,
 	rootCmd.AddCommand(newRebaseCmd(&configFile))
 	rootCmd.AddCommand(newMigrateCmd(&configFile))
 	rootCmd.AddCommand(newDaemonCmd(&configFile))
+	rootCmd.AddCommand(newDeckCmd(&configFile))
 
 	if err := rootCmd.Execute(); err != nil {
 		os.Exit(1)

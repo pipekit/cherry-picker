@@ -1,0 +1,964 @@
+org: argoproj
+repo: argo-workflows
+source_branch: main
+ai_assistant_command: claude
+last_fetch_date: 2026-03-09T08:27:33.061477953Z
+last_checked_release:
+    release-3.6: v3.6.19
+    release-3.7: v3.7.10
+    release-4.0: v4.0.1
+tracker_issues:
+    release-3.6: 14259
+    release-3.7: 14509
+    release-4.0: 15478
+tracked_prs:
+    - number: 14764
+      title: 'fix: only mark the realtime metrics of the workflow itself as completed. Fixes #14694'
+      branches:
+        release-3.6:
+            status: released
+            pr:
+                number: 14951
+                ci_status: passing
+                title: 'fix: only mark the realtime metrics of the workflow itself as completed. Fixes #14694 (cherry-pick #14764 for 3.6)'
+        release-3.7:
+            status: released
+            pr:
+                number: 14950
+                ci_status: passing
+                title: 'fix: only mark the realtime metrics of the workflow itself as completed. Fixes #14694 (cherry-pick #14764 for 3.7)'
+    - number: 14941
+      title: 'fix: allow `labelsFrom` to be specified in `workflowDefaults`. Fixes #14927'
+      branches:
+        release-3.6:
+            status: released
+            pr:
+                number: 14945
+                ci_status: passing
+                title: 'fix: allow `labelsFrom` to be specified in `workflowDefaults`. Fixes #14927 (cherry-pick #14941 for 3.6)'
+        release-3.7:
+            status: released
+            pr:
+                number: 14944
+                ci_status: passing
+                title: 'fix: allow `labelsFrom` to be specified in `workflowDefaults`. Fixes #14927 (cherry-pick #14941 for 3.7)'
+    - number: 14894
+      title: 'fix(ui): support base HREF in dev environment'
+      branches:
+        release-3.7:
+            status: released
+            pr:
+                number: 14953
+                ci_status: passing
+                title: 'fix(ui): support base HREF in dev environment (cherry-pick #14894 for 3.7)'
+    - number: 14909
+      title: 'fix(ui): login/logout bug when base HREF set. Fixes #14897'
+      branches:
+        release-3.7:
+            status: released
+            pr:
+                number: 14964
+                ci_status: passing
+                title: 'fix(ui): login/logout bug when base HREF set. Fixes #14897 (cherry-pick #14909 for 3.7)'
+    - number: 14952
+      title: 'docs: fix steps variable `hostNodeName`'
+      branches:
+        release-3.6:
+            status: released
+            pr:
+                number: 14955
+                ci_status: passing
+                title: 'docs: fix steps variable `hostNodeName` (cherry-pick #14952 for 3.6)'
+        release-3.7:
+            status: released
+            pr:
+                number: 14954
+                ci_status: passing
+                title: 'docs: fix steps variable  (cherry-pick #14952 for 3.7)'
+    - number: 14939
+      title: 'fix: typo paramaters to parameters in cli help text'
+      branches:
+        release-3.6:
+            status: released
+            pr:
+                number: 14959
+                ci_status: passing
+                title: 'fix: typo paramaters to parameters in cli help text (cherry-pick #14939 for 3.6)'
+        release-3.7:
+            status: released
+            pr:
+                number: 14960
+                ci_status: passing
+                title: 'fix: typo paramaters to parameters in cli help text (cherry-pick #14939 for 3.7)'
+    - number: 14896
+      title: 'fix: linting pointer error when template name is invalid'
+      branches:
+        release-3.7:
+            status: released
+            pr:
+                number: 14961
+                ci_status: passing
+                title: 'fix: linting pointer error when template name is invalid (cherry-pick #14896 for 3.7)'
+    - number: 14965
+      title: 'docs: fix http variables notes'
+      branches:
+        release-3.6:
+            status: released
+            pr:
+                number: 14982
+                ci_status: passing
+                title: 'docs: fix http variables notes (cherry-pick #14965 for 3.6)'
+        release-3.7:
+            status: released
+            pr:
+                number: 14983
+                ci_status: passing
+                title: 'docs: fix http variables notes (cherry-pick #14965 for 3.7)'
+    - number: 14376
+      title: 'docs: Update cron-backfill.yaml: regexpr has been fixed'
+      branches:
+        release-3.6:
+            status: released
+            pr:
+                number: 14984
+                ci_status: passing
+                title: 'docs: Update cron-backfill.yaml: regexpr has been fixed (cherry-pick #14376 for 3.6)'
+        release-3.7:
+            status: released
+            pr:
+                number: 14985
+                ci_status: passing
+                title: 'docs: Update cron-backfill.yaml: regexpr has been fixed (cherry-pick #14376 for 3.7)'
+    - number: 14879
+      title: 'fix: allow legacy name validation scheme for prometheus metrics'
+      branches:
+        release-3.7:
+            status: released
+            pr:
+                number: 14987
+                ci_status: passing
+                title: 'fix: allow legacy name validation scheme for prometheus metrics (cherry-pick #14879 for 3.7)'
+                run_attempt: 3
+    - number: 14920
+      title: 'fix: cache calls to prevent exponential recursion. Fixes #14904'
+      branches:
+        release-3.7:
+            status: released
+            pr:
+                number: 14988
+                ci_status: passing
+                title: 'fix: cache calls to prevent exponential recursion. Fixes #14904 (cherry-pick #14920 for 3.7)'
+                run_attempt: 2
+    - number: 14745
+      title: 'fix: cronworkfow update via UI when parameter is using valueFrom. Fixes #14550'
+      branches:
+        release-3.6:
+            status: released
+            pr:
+                number: 14956
+                ci_status: passing
+                title: 'fix: cronworkfow update via UI when parameter is using valueFrom. Fixes #14550 (cherry-pick #14745 for 3.6)'
+    - number: 14979
+      title: 'fix: enforce metrics attributes, also fixing one doc'
+      branches:
+        release-3.7:
+            status: merged
+            pr:
+                number: 15031
+                ci_status: passing
+                title: 'docs: fix metrics docs (cherry-pick 14979 release-3.7)'
+                run_attempt: 1
+    - number: 15017
+      title: 'docs: Update USERS.md - add DocNetwork'
+      branches:
+        release-3.6:
+            status: released
+            pr:
+                number: 15022
+                ci_status: passing
+                title: 'docs: Update USERS.md - add DocNetwork (cherry-pick #15017 for 3.6)'
+                run_attempt: 1
+        release-3.7:
+            status: released
+            pr:
+                number: 15021
+                ci_status: passing
+                title: 'docs: Update USERS.md - add DocNetwork (cherry-pick #15017 for 3.7)'
+                run_attempt: 1
+    - number: 15018
+      title: 'docs: Adding Arcadia to USERS.md'
+      branches:
+        release-3.6:
+            status: released
+            pr:
+                number: 15020
+                ci_status: passing
+                title: 'docs: Adding Arcadia to USERS.md (cherry-pick #15018 for 3.6)'
+                run_attempt: 1
+        release-3.7:
+            status: released
+            pr:
+                number: 15019
+                ci_status: passing
+                title: 'docs: Adding Arcadia to USERS.md (cherry-pick #15018 for 3.7)'
+                run_attempt: 1
+    - number: 14970
+      title: 'fix: prevent nil pointer dereference in GetTemplateFromRef with podMetadata. Fixes #14968'
+      branches:
+        release-3.7:
+            status: released
+            pr:
+                number: 15029
+                ci_status: passing
+                title: 'fix: prevent nil pointer dereference in GetTemplateFromRef with podMetadata. Fixes #14968 (cherry-pick #14970 for 3.7)'
+                run_attempt: 1
+    - number: 15030
+      title: 'fix!: return latest workflow for retried-persisted workflows'
+      branches:
+        release-3.7:
+            status: released
+            pr:
+                number: 15032
+                ci_status: passing
+                title: 'fix!: return latest workflow for retried-persisted workflows (cherry-pick #15030 for 3.7)'
+                run_attempt: 2
+    - number: 15033
+      title: 'fix: add a special case for `item` variable during global expression replacement'
+      branches:
+        release-3.6:
+            status: released
+            pr:
+                number: 15040
+                ci_status: passing
+                title: 'fix: add a special case for `item` variable during global expression replacement (cherry-pick #15033 for 3.6)'
+                run_attempt: 1
+        release-3.7:
+            status: released
+            pr:
+                number: 15036
+                ci_status: passing
+                title: 'fix: add a special case for `item` variable during global expression replacement (cherry-pick #15033 for 3.7)'
+                run_attempt: 2
+    - number: 14450
+      title: 'feat: allow last retry variables in expressions. Fixes #10364'
+      branches:
+        release-3.6:
+            status: merged
+            pr:
+                number: 15039
+                ci_status: passing
+                title: 'feat: allow last retry variables in expressions. Fixes #10364 (cherry-pick #14450 for 3.6)'
+                run_attempt: 2
+    - number: 15037
+      title: 'chore(deps): bump golang version from 1.24.4 to 1.24.10'
+      branches:
+        release-3.7:
+            status: released
+            pr:
+                number: 15038
+                ci_status: passing
+                title: 'chore(deps): bump golang version from 1.24.4 to 1.24.10 (cherry-pick #15037 for 3.7)'
+                run_attempt: 1
+    - number: 14779
+      title: 'chore(deps): bump github.com/go-viper/mapstructure/v2 from 2.3.0 to 2.4.0 in the go_modules group'
+      branches:
+        release-3.7:
+            status: released
+            pr:
+                number: 15045
+                ci_status: passing
+                title: 'chore(deps): bump github.com/go-viper/mapstructure/v2 from 2.3.0 to 2.4.0 in the go_modules group (cherry-pick #14779 for 3.7)'
+                run_attempt: 1
+    - number: 15004
+      title: 'fix: add archive location if artifact is needed in data source. Fixes #14990'
+      branches:
+        release-3.6:
+            status: released
+            pr:
+                number: 15047
+                ci_status: passing
+                title: 'fix: add archive location if artifact is needed in data source. Fixes #14990 (cherry-pick #15004 for 3.6)'
+                run_attempt: 2
+        release-3.7:
+            status: released
+            pr:
+                number: 15048
+                ci_status: passing
+                title: 'fix: add archive location if artifact is needed in data source. Fixes #14990 (cherry-pick #15004 for 3.7)'
+                run_attempt: 2
+    - number: 14718
+      title: 'fix: preserve global scope variables in withSequence expressions'
+      branches:
+        release-3.6:
+            status: released
+            pr:
+                number: 15050
+                ci_status: passing
+                title: 'fix: preserve global scope variables in withSequence expressions (cherry-pick #14718 for 3.6)'
+                run_attempt: 3
+        release-3.7:
+            status: released
+            pr:
+                number: 15049
+                ci_status: passing
+                title: 'fix: preserve global scope variables in withSequence expressions (cherry-pick #14718 for 3.7)'
+                run_attempt: 4
+    - number: 14996
+      title: 'feat: CLI convert command'
+      branches:
+        release-3.7:
+            status: released
+            pr:
+                number: 15119
+                ci_status: failing
+                title: 'feat: convert command (cherry-pick #14996 for 3.7) (cherry-pick #15092 for 3.7) '
+                run_attempt: 2
+                failing_checks:
+                    - E2E Tests - Composite result
+                    - E2E Tests (test-api, postgres, true)
+                    - E2E Tests (test-python-sdk, minimal, true)
+    - number: 14850
+      title: 'fix: skip validate dynamic templateref'
+      branches:
+        release-3.6:
+            status: released
+            pr:
+                number: 15081
+                ci_status: passing
+                title: 'fix: skip validate dynamic templateref (cherry-pick #14850 for 3.6)'
+                run_attempt: 1
+        release-3.7:
+            status: released
+            pr:
+                number: 15082
+                ci_status: passing
+                title: 'fix: skip validate dynamic templateref (cherry-pick #14850 for 3.7)'
+                run_attempt: 1
+    - number: 15067
+      title: 'fix: rename variables #15061 and add failure error'
+      branches:
+        release-3.7:
+            status: released
+            pr:
+                number: 15083
+                ci_status: passing
+                title: 'chore(otel): add support for http/protobuf OTLP metrics export (cherry-pick #15061 for 3.7(cherry-pick #15067 for 3.7)'
+                run_attempt: 1
+    - number: 14853
+      title: 'fix: http template read response.Body after cancel(), sometimes it return a context canceled error'
+      branches:
+        release-3.6:
+            status: released
+            pr:
+                number: 15074
+                ci_status: passing
+                title: 'fix: http template read response.Body after cancel(), sometimes it return a context canceled error (cherry-pick #14853 for 3.6)'
+                run_attempt: 7
+        release-3.7:
+            status: released
+            pr:
+                number: 15075
+                ci_status: passing
+                title: 'fix: http template read response.Body after cancel(), sometimes it return a context canceled error (cherry-pick #14853 for 3.7)'
+                run_attempt: 2
+    - number: 15043
+      title: 'docs: remove sustainabilty-effort'
+      branches:
+        release-3.7:
+            status: released
+            pr:
+                number: 15070
+                ci_status: passing
+                title: 'docs: remove sustainabilty-effort (cherry-pick #15043 for 3.7)'
+                run_attempt: 1
+    - number: 15061
+      title: 'chore(otel): add support for http/protobuf OTLP metrics export'
+      branches:
+        release-3.7:
+            status: released
+            pr:
+                number: 15083
+                ci_status: passing
+                title: 'chore(otel): add support for http/protobuf OTLP metrics export (cherry-pick #15061 for 3.7(cherry-pick #15067 for 3.7)'
+                run_attempt: 1
+    - number: 15062
+      title: 'chore(deps): bump golang.org/x/crypto from 0.43.0 to 0.45.0 in the go_modules group across 1 directory'
+      branches:
+        release-3.7:
+            status: released
+            pr:
+                number: 15109
+                ci_status: passing
+                title: 'chore(deps): bump golang.org/x/crypto from 0.43.0 to 0.45.0 in the go_modules group across 1 directory (cherry-pick #15062 for 3.7)'
+                run_attempt: 2
+    - number: 14991
+      title: 'fix: Fixes parameterized global artifacts resolution in exit handlers. Fixes #11610'
+      branches:
+        release-3.6:
+            status: released
+            pr:
+                number: 15057
+                ci_status: passing
+                title: 'fix: Fixes parameterized global artifacts resolution in exit handlers. Fixes #11610 (cherry-pick #14991 for 3.6)'
+                run_attempt: 2
+        release-3.7:
+            status: released
+            pr:
+                number: 15056
+                ci_status: passing
+                title: 'fix: Fixes parameterized global artifacts resolution in exit handlers. Fixes #11610 (cherry-pick #14991 for 3.7)'
+                run_attempt: 2
+    - number: 15650
+      title: 'fix(docs): use server-side apply in quick-start guide for v4.0+ compatibility'
+      branches:
+        release-4.0:
+            status: merged
+            pr:
+                number: 15651
+                ci_status: passing
+                title: 'fix(docs): use server-side apply in quick-start guide for v4.0+ compatibility (cherry-pick #15650 for 4.0)'
+                run_attempt: 1
+    - number: 15442
+      title: 'fix: requeue workflow if expected variables are missing. Fixes #15513'
+      branches:
+        release-3.7:
+            status: merged
+            pr:
+                number: 15657
+                ci_status: passing
+                title: 'fix: requeue workflow if expected variables are missing. Fixes #15513 (cherry-pick #15442 for 3.7)'
+                run_attempt: 4
+        release-4.0:
+            status: merged
+            pr:
+                number: 15656
+                ci_status: passing
+                title: 'fix: requeue workflow if expected variables are missing. Fixes #15513 (cherry-pick #15442 for 4.0)'
+                run_attempt: 1
+    - number: 15581
+      title: 'chore: add LastSeenVersion annotation to workflow operation logs'
+      branches:
+        release-4.0:
+            status: merged
+            pr:
+                number: 15658
+                ci_status: passing
+                title: 'chore: add LastSeenVersion annotation to workflow operation logs (cherry-pick #15581 for 4.0)'
+                run_attempt: 1
+    - number: 15622
+      title: 'fix: go module versioning'
+      branches:
+        release-4.0:
+            status: merged
+            pr:
+                number: 15626
+                ci_status: passing
+                title: 'fix: update go paths to v4 (cherry-pick #15622 for 4.0)'
+                run_attempt: 1
+    - number: 15609
+      title: 'fix(sync): variable shadowing causes semaphore holders to be lost on restart'
+      branches:
+        release-3.7:
+            status: merged
+            pr:
+                number: 15617
+                ci_status: passing
+                title: 'fix(sync): variable shadowing causes semaphore holders to be lost on restart (cherry-pick #15609 for 3.7)'
+                run_attempt: 2
+        release-4.0:
+            status: merged
+            pr:
+                number: 15612
+                ci_status: passing
+                title: 'fix(sync): variable shadowing causes semaphore holders to be lost on restart (cherry-pick #15609 for 4.0)'
+                run_attempt: 1
+    - number: 15599
+      title: 'fix: use fixed reference time in SQLite store tests to prevent flakiness'
+      branches:
+        release-3.7:
+            status: merged
+            pr:
+                number: 15619
+                ci_status: passing
+                title: 'fix: use fixed reference time in SQLite store tests to prevent flakiness (cherry-pick #15599 for 3.7)'
+                run_attempt: 2
+        release-4.0:
+            status: merged
+            pr:
+                number: 15618
+                ci_status: passing
+                title: 'fix: use fixed reference time in SQLite store tests to prevent flakiness (cherry-pick #15599 for 4.0)'
+                run_attempt: 2
+    - number: 15558
+      title: 'fix: use workflow key for semaphore nextWorkflow callback'
+      branches:
+        release-3.7:
+            status: merged
+            pr:
+                number: 15621
+                ci_status: passing
+                title: 'fix: use workflow key for semaphore nextWorkflow callback (cherry-pick #15558 for 3.7)'
+                run_attempt: 1
+        release-4.0:
+            status: merged
+            pr:
+                number: 15620
+                ci_status: passing
+                title: 'fix: use workflow key for semaphore nextWorkflow callback (cherry-pick #15558 for 4.0)'
+                run_attempt: 1
+    - number: 15251
+      title: 'fix: Add optional UID query parameter to GetWorkflow'
+      branches:
+        release-3.7:
+            status: merged
+            pr:
+                number: 15643
+                ci_status: passing
+                title: 'fix: Add optional UID query parameter to GetWorkflow (cherry pick 15251 to release 3.7)'
+                run_attempt: 1
+        release-4.0:
+            status: merged
+            pr:
+                number: 15579
+                ci_status: failing
+                title: 'fix: Add optional UID query parameter to GetWorkflow (cherry-pick #15251 for 4.0)'
+                run_attempt: 2
+                failing_checks:
+                    - security/snyk (Argoproj)
+    - number: 15540
+      title: 'chore(docs): update offloading args argo version'
+      branches:
+        release-4.0:
+            status: released
+            pr:
+                number: 15571
+                ci_status: passing
+                title: 'chore(docs): update offloading args argo version (cherry-pick #15540 for 4.0)'
+                run_attempt: 1
+    - number: 15563
+      title: 'fix: configure logrus for `argoproj/pkg` internal usage'
+      branches:
+        release-4.0:
+            status: released
+            pr:
+                number: 15569
+                ci_status: passing
+                title: 'fix: configure logrus for `argoproj/pkg` internal usage (cherry-pick #15563 for 4.0)'
+                run_attempt: 2
+    - number: 15546
+      title: 'fix: change RLock to Lock in sync manager methods'
+      branches:
+        release-3.7:
+            status: released
+            pr:
+                number: 15552
+                ci_status: passing
+                title: 'fix: change RLock to Lock in sync manager methods (cherry-pick #15546 for 3.7)'
+                run_attempt: 1
+        release-4.0:
+            status: released
+            pr:
+                number: 15549
+                ci_status: passing
+                title: 'fix: change RLock to Lock in sync manager methods (cherry-pick #15546 for 4.0)'
+                run_attempt: 1
+    - number: 15265
+      title: 'fix: support large container args'
+      branches:
+        release-3.7:
+            status: released
+            pr:
+                number: 15643
+                ci_status: passing
+                title: 'fix: Add optional UID query parameter to GetWorkflow (cherry pick 15265 to release 3.7)'
+                run_attempt: 1
+        release-4.0:
+            status: released
+            pr:
+                number: 15520
+                ci_status: passing
+                title: 'fix: support large container args (cherry-pick #15265 for 4.0)'
+                run_attempt: 1
+    - number: 15176
+      title: 'docs: added Juno sdk to documentation'
+      branches:
+        release-4.0:
+            status: released
+            pr:
+                number: 15519
+                ci_status: passing
+                title: 'docs: added Juno sdk to documentation (cherry-pick #15176 for 4.0)'
+                run_attempt: 1
+    - number: 15352
+      title: 'fix: emissary deadline handling'
+      branches:
+        release-3.7:
+            status: released
+            pr:
+                number: 15554
+                ci_status: passing
+                title: 'fix: emissary deadline handling (cherry-pick #15352 for 3.7)'
+                run_attempt: 7
+        release-4.0:
+            status: released
+            pr:
+                number: 15553
+                ci_status: passing
+                title: 'fix: emissary deadline handling (cherry-pick #15352 for 4.0)'
+                run_attempt: 2
+    - number: 15277
+      title: 'fix: prevent int64 overflow in retry backoff calculation'
+      branches:
+        release-3.7:
+            status: released
+            pr:
+                number: 15291
+                ci_status: passing
+                title: 'fix: prevent int64 overflow in retry backoff calculation (cherry-pick #15277 for 3.7)'
+                run_attempt: 2
+        release-4.0:
+            status: released
+            pr:
+                number: 15508
+                ci_status: passing
+                title: 'fix: prevent int64 overflow in retry backoff calculation (cherry-pick #15277 for 4.0)'
+                run_attempt: 2
+    - number: 15431
+      title: 'fix: sync example is wrong for mutexes'
+      branches:
+        release-3.7:
+            status: released
+            pr:
+                number: 15453
+                ci_status: passing
+                title: 'fix: sync example is wrong for mutexes (cherry-pick #15431 for 3.7)'
+                run_attempt: 1
+        release-4.0:
+            status: released
+            pr:
+                number: 15507
+                ci_status: passing
+                title: 'fix: sync example is wrong for mutexes (cherry-pick #15431 for 4.0)'
+                run_attempt: 1
+    - number: 15240
+      title: 'fix: use input.defaults for suspend templates'
+      branches:
+        release-3.7:
+            status: released
+            pr:
+                number: 15483
+                ci_status: passing
+                title: 'fix: use input.defaults for suspend templates (cherry-pick #15240 for 3.7)'
+                run_attempt: 1
+        release-4.0:
+            status: released
+            pr:
+                number: 15482
+                ci_status: passing
+                title: 'fix: use input.defaults for suspend templates (cherry-pick #15240 for 4.0)'
+                run_attempt: 3
+    - number: 15220
+      title: 'fix: Add instanceID label to WorkflowTaskSet. Fixes #15219'
+      branches:
+        release-3.7:
+            status: released
+            pr:
+                number: 15496
+                ci_status: passing
+                title: 'fix: Add instanceID label to WorkflowTaskSet. Fixes #15219 (cherry-pick #15220 for 3.7)'
+                run_attempt: 3
+        release-4.0:
+            status: released
+            pr:
+                number: 15481
+                ci_status: passing
+                title: 'fix: Add instanceID label to WorkflowTaskSet. Fixes #15219 (cherry-pick #15220 for 4.0)'
+                run_attempt: 2
+    - number: 15464
+      title: 'chore: upgrade Go version to 1.25.6 in go.mod'
+      branches:
+        release-4.0:
+            status: picked
+            pr:
+                number: 15506
+                ci_status: failing
+                title: 'chore: upgrade Go version to 1.25.6 in go.mod (cherry-pick #15464 for 4.0)'
+                run_attempt: 2
+                failing_checks:
+                    - argo-images (argocli)
+                    - argo-images (argoexec)
+    - number: 15466
+      title: 'docs: be explicit about artifact security'
+      branches:
+        release-3.7:
+            status: released
+            pr:
+                number: 15474
+                ci_status: passing
+                title: 'docs: be explicit about artifact security (cherry-pick #15466 for 3.7)'
+                run_attempt: 2
+        release-4.0:
+            status: released
+            pr:
+                number: 15479
+                ci_status: passing
+                title: 'docs: be explicit about artifact security (cherry-pick #15466 for 4.0)'
+                run_attempt: 1
+    - number: 15427
+      title: 'fix(security): update qs to 6.14.1'
+      branches:
+        release-3.7:
+            status: released
+            pr:
+                number: 15428
+                ci_status: passing
+                title: 'fix(security): update qs to 6.14.1 (cherry-pick #15427 for 3.7)'
+                run_attempt: 1
+    - number: 15235
+      title: 'chore(deps): bump golang to 1.25'
+      branches:
+        release-3.7:
+            status: merged
+            pr:
+                number: 15286
+                ci_status: failing
+                title: 'chore(deps): bump golang to 1.25 (#15235) `cherry-pick` for `release-3.7`'
+                run_attempt: 1
+                failing_checks:
+                    - Codegen
+                    - Lint
+                    - Scan Node deps
+    - number: 15255
+      title: 'fix(security): stored XSS in artifact directory listings'
+      branches:
+        release-3.7:
+            status: released
+            pr:
+                number: 15259
+                ci_status: passing
+                title: 'fix(security): stored XSS in artifact directory listings (cherry-pick #15255 for 3.7)'
+                run_attempt: 2
+    - number: 15090
+      title: 'fix: workflow controller to detect stale workflows'
+      branches:
+        release-3.7:
+            status: released
+            pr:
+                number: 15262
+                ci_status: passing
+                title: 'fix: workflow controller to detect stale workflows (cherry-pick #15090 for 3.7)'
+                run_attempt: 1
+    - number: 15241
+      title: 'fix: Optimize DAG sort for retry'
+      branches:
+        release-3.7:
+            status: released
+            pr:
+                number: 15249
+                ci_status: passing
+                title: 'fix: Optimize DAG sort for retry (cherry-pick #15241 for 3.7)'
+                run_attempt: 2
+    - number: 15216
+      title: 'fix: dedupe realtime metrics and handle delete tombstone'
+      branches:
+        release-3.7:
+            status: released
+            pr:
+                number: 15224
+                ci_status: passing
+                title: 'fix: dedupe realtime metrics and handle delete tombstone (cherry-pick #15216 for 3.7)'
+                run_attempt: 2
+    - number: 15066
+      title: 'fix(ui): fix BASE_HREF in production index.html. Fixes #15046'
+      branches:
+        release-3.7:
+            status: released
+            pr:
+                number: 15215
+                ci_status: passing
+                title: 'fix(ui): fix BASE_HREF in production index.html. Fixes #15046 (cherry-pick #15066 for 3.7)'
+                run_attempt: 1
+    - number: 15201
+      title: 'fix: server, label actor on retrywf'
+      branches:
+        release-3.7:
+            status: released
+            pr:
+                number: 15209
+                ci_status: passing
+                title: 'fix: server, label actor on retrywf (cherry-pick #15201 for 3.7)'
+                run_attempt: 1
+    - number: 15204
+      title: 'fix: Docs reference a UI service that does not exist'
+      branches:
+        release-3.7:
+            status: released
+            pr:
+                number: 15208
+                ci_status: passing
+                title: 'fix: Docs reference a UI service that does not exist (cherry-pick #15204 for 3.7)'
+                run_attempt: 1
+    - number: 15107
+      title: 'fix: Avoid resetting resourceVersion for watch. Fixes #15106'
+      branches:
+        release-3.7:
+            status: released
+            pr:
+                number: 15207
+                ci_status: passing
+                title: 'fix: Avoid resetting resourceVersion for watch. Fixes #15106 (cherry-pick #15107 for 3.7)'
+                run_attempt: 5
+    - number: 15200
+      title: 'chore: Add ''fish'' to supported shells in completion error'
+      branches:
+        release-3.7:
+            status: released
+            pr:
+                number: 15210
+                ci_status: passing
+                title: 'chore: Add ''fish'' to supported shells in completion error (cherry-pick #15200 for 3.7)'
+                run_attempt: 1
+    - number: 15164
+      title: 'fix: remove pod finalizer in abnormal scenarios'
+      branches:
+        release-3.7:
+            status: released
+            pr:
+                number: 15211
+                ci_status: passing
+                title: 'fix: remove pod finalizer in abnormal scenarios (cherry-pick #15164 for 3.7)'
+                run_attempt: 1
+    - number: 15129
+      title: 'fix: make executable'
+      branches:
+        release-3.7:
+            status: released
+            pr:
+                number: 15135
+                ci_status: passing
+                title: 'fix: make executable (cherry-pick #15129 for 3.7)'
+                run_attempt: 1
+    - number: 15185
+      title: 'fix(ui): fix column alignment in workflow list'
+      branches:
+        release-3.7:
+            status: released
+            pr:
+                number: 15187
+                ci_status: passing
+                title: 'fix(ui): fix column alignment in workflow list (cherry-pick #15185 for 3.7)'
+                run_attempt: 1
+    - number: 15168
+      title: 'fix: upgrade expr to bring in bugfix. Fixes #15093'
+      branches:
+        release-3.7:
+            status: released
+            pr:
+                number: 15171
+                ci_status: passing
+                title: 'fix: upgrade expr to bring in bugfix. Fixes #15093 (cherry-pick #15168 for 3.7)'
+                run_attempt: 3
+    - number: 15116
+      title: 'fix: add timeout for database query in workflow estimation to prevent blocking.'
+      branches:
+        release-3.7:
+            status: released
+            pr:
+                number: 15180
+                ci_status: passing
+                title: 'fix: add timeout for database query in workflow estimation to prevent blocking. (cherry-pick #15116 for 3.7)'
+                run_attempt: 2
+    - number: 15144
+      title: 'fix: type-aware application of template defaults (#14899)'
+      branches:
+        release-3.7:
+            status: released
+            pr:
+                number: 15173
+                ci_status: passing
+                title: 'fix: type-aware application of template defaults (#14899) (cherry-pick #15144 for 3.7)'
+                run_attempt: 2
+    - number: 15162
+      title: 'fix: check ClusterWorkflowTemplate RBAC cluster wide instead of namespaced. Fixes #15071'
+      branches:
+        release-3.7:
+            status: released
+            pr:
+                number: 15179
+                ci_status: passing
+                title: 'fix: check ClusterWorkflowTemplate RBAC cluster wide instead of namespaced. Fixes #15071 (cherry-pick #15162 for 3.7)'
+                run_attempt: 2
+    - number: 15159
+      title: 'docs: update OSS garbage collection status to Yes'
+      branches:
+        release-3.7:
+            status: released
+            pr:
+                number: 15178
+                ci_status: passing
+                title: 'docs: update OSS garbage collection status to Yes (cherry-pick #15159 for 3.7)'
+                run_attempt: 1
+    - number: 15150
+      title: 'fix: if pod fails without container termination, don''t mark node succeeded always'
+      branches:
+        release-3.7:
+            status: released
+            pr:
+                number: 15155
+                ci_status: passing
+                title: 'fix: if pod fails without container termination, don''t mark node succeeded always (cherry-pick #15150 for 3.7)'
+                run_attempt: 2
+    - number: 15115
+      title: 'perf: set ResourceVersion=0 in deleteTaskResults to reduce etcd pressure.'
+      branches:
+        release-3.7:
+            status: released
+            pr:
+                number: 15151
+                ci_status: passing
+                title: 'perf: set ResourceVersion=0 in deleteTaskResults to reduce etcd pressure. (cherry-pick #15115 for 3.7)'
+                run_attempt: 1
+    - number: 15128
+      title: 'fix: more release fixing'
+      branches:
+        release-3.7:
+            status: released
+            pr:
+                number: 15133
+                ci_status: passing
+                title: 'fix: more release fixing (cherry-pick #15128 for 3.7)'
+                run_attempt: 1
+    - number: 15127
+      title: 'fix: release process bugs from #15124'
+      branches:
+        release-3.7:
+            status: released
+            pr:
+                number: 15131
+                ci_status: passing
+                title: 'fix: release process bugs from #15124 (cherry-pick #15127 for 3.7)'
+                run_attempt: 1
+    - number: 15124
+      title: 'chore(ci): parallelize CLI builds in release workflow'
+      branches:
+        release-3.7:
+            status: released
+            pr:
+                number: 15131
+                ci_status: passing
+                title: 'fix: release process bugs from #15124 (cherry-pick #15127 for 3.7)'
+                run_attempt: 1
+    - number: 15092
+      title: 'fix: always `convert` singular to plural'
+      branches:
+        release-3.7:
+            status: released
+            pr:
+                number: 15119
+                ci_status: failing
+                title: 'feat: convert command (cherry-pick #14996 for 3.7) (cherry-pick #15092 for 3.7) '
+                run_attempt: 2
+                failing_checks:
+                    - E2E Tests - Composite result
+                    - E2E Tests (test-api, postgres, true)
+                    - E2E Tests (test-python-sdk, minimal, true)
