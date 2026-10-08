@@ -13,7 +13,7 @@ import (
 func testState() *state.Config {
 	st := &state.Config{Org: "argoproj", Repo: "argo-workflows"}
 	st.Dependencies.TrackedPRs = []depmerger.TrackedPR{
-		{Number: 5, Title: "bump a", CIStatus: depmerger.CIStatusFailing, RunAttempt: 2, FailingChecks: []string{"e2e"}},
+		{Number: 5, Title: "bump a", CIStatus: depmerger.CIStatusFailing, RunAttempt: 2, FailingChecks: []string{"e2e", "Lint"}},
 		{Number: 4, Title: "bump b", CIStatus: depmerger.CIStatusPassing, Mergeable: new(true)},
 		{Number: 3, Title: "bump c", CIStatus: depmerger.CIStatusPassing, Mergeable: new(false)},
 		{Number: 2, Title: "bump d", CIStatus: depmerger.CIStatusPassing, Approved: true},
@@ -50,7 +50,8 @@ func TestDeps(t *testing.T) {
 	if got := ids(o.Deps); !slices.Equal(got, want) {
 		t.Fatalf("deps = %v\nwant %v", got, want)
 	}
-	if c := o.Deps[3]; c.Status != "CI failing after 2 runs" || c.Note != "Failing: e2e." || c.Link != "https://github.com/argoproj/argo-workflows/pull/5" {
+	if c := o.Deps[3]; c.Status != "CI failing after 2 runs" || c.Note != "" || c.Link != "https://github.com/argoproj/argo-workflows/pull/5" ||
+		!slices.Equal(c.Checks, []deck.Check{{Name: "e2e"}, {Name: "Lint", Critical: true}}) {
 		t.Errorf("failing card = %+v", c)
 	}
 	if args, ok := o.Command(pre+"4", "merge"); !ok || !slices.Equal(args, []string{"merge", "4"}) {

@@ -34,6 +34,14 @@ type Card struct {
 	Link    string   `json:"link,omitempty"`
 	Status  string   `json:"status,omitempty"`
 	Actions []Action `json:"actions,omitempty"`
+	Checks  []Check  `json:"checks,omitempty"`
+}
+
+// Check is a failing CI check. A critical one (lint, a build, codegen)
+// won't pass by re-running, so the deck shows it in red.
+type Check struct {
+	Name     string `json:"name"`
+	Critical bool   `json:"critical,omitempty"`
 }
 
 // Action is a button on a card. One with a Command is interactive: the
@@ -92,11 +100,12 @@ func slug(link string) string {
 	return strings.Trim(slugRun.ReplaceAllString(s, "-"), "-")
 }
 
-func checksNote(checks []string) string {
-	if len(checks) == 0 {
-		return ""
+func failingChecks(checks []string) []Check {
+	out := make([]Check, 0, len(checks))
+	for _, name := range checks {
+		out = append(out, Check{Name: name, Critical: types.IsCriticalCheck(name)})
 	}
-	return "Failing: " + types.FormatFailingChecks(checks) + "."
+	return out
 }
 
 // maxRetries is how many CI runs a dependency PR gets before its card
@@ -142,14 +151,14 @@ func buildDeps(o *Offers, st *state.Config) {
 		case pr.CIStatus == depmerger.CIStatusFailing && pr.RunAttempt >= maxRetries:
 			// Re-running again won't help: it's work, not a button.
 			c.Status = fmt.Sprintf("CI failing after %d runs: needs a look", pr.RunAttempt)
-			c.Note = checksNote(pr.FailingChecks)
+			c.Checks = failingChecks(pr.FailingChecks)
 			c.Effort = "medium"
 		case pr.CIStatus == depmerger.CIStatusFailing:
 			c.Status = "CI failing"
 			if pr.RunAttempt > 1 {
 				c.Status = fmt.Sprintf("CI failing after %d runs", pr.RunAttempt)
 			}
-			c.Note = checksNote(pr.FailingChecks)
+			c.Checks = failingChecks(pr.FailingChecks)
 			c.Actions = []Action{{ID: "retry", Label: "Re-run CI"}}
 			cmds[c.ID] = map[string][]string{"retry": {"retry", n}}
 		default:
@@ -202,7 +211,7 @@ func buildCherryPicks(o *Offers, st *state.Config, exe, configFile string) {
 					cmds[id] = map[string][]string{"merge": {"merge", n, branch}}
 				case cmd.CIStatusFailing:
 					c.Status = fmt.Sprintf("#%d CI failing", bs.PR.Number)
-					c.Note = checksNote(bs.PR.FailingChecks)
+					c.Checks = failingChecks(bs.PR.FailingChecks)
 					c.Actions = []Action{{ID: "retry", Label: "Re-run CI"}}
 					cmds[id] = map[string][]string{"retry": {"retry", n, branch}}
 				case cmd.CIStatusPending, cmd.CIStatusUnknown:
