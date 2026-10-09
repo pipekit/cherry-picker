@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 )
 
@@ -39,21 +40,7 @@ func (pc *command) launchInteractiveAIAssistant(sha string) error {
 	fmt.Printf("%s\n", initialPrompt)
 	fmt.Printf("%s\n\n", separator)
 
-	fmt.Printf("🤖 Starting %s session...\n", pc.Config.AIAssistantCommand)
-	fmt.Printf("💡 Copy the context above and paste it to start the conversation with the AI.\n")
-	fmt.Printf("   Press Enter to launch %s...\n", pc.Config.AIAssistantCommand)
-	_, _ = fmt.Scanln() // Ignore error, just waiting for Enter key
-
-	cmd := exec.Command(pc.Config.AIAssistantCommand) //nolint:gosec // AI assistant command is user-configured
-	cmd.Stdin = os.Stdin
-	cmd.Stdout = os.Stdout
-	cmd.Stderr = os.Stderr
-
-	if err := cmd.Run(); err != nil {
-		return fmt.Errorf("%s failed: %w", pc.Config.AIAssistantCommand, err)
-	}
-
-	return nil
+	return pc.runAssistant(initialPrompt)
 }
 
 // createInitialConflictPrompt creates a detailed initial prompt for the AI about the cherry-pick conflicts
@@ -102,20 +89,7 @@ func (pc *command) launchAmendAIAssistant(prNumber int, targetBranch, originalTi
 	fmt.Printf("%s\n", prompt)
 	fmt.Printf("%s\n\n", separator)
 
-	fmt.Printf("Starting %s session...\n", pc.Config.AIAssistantCommand)
-	fmt.Printf("Copy the context above to start. Press Enter to launch...\n")
-	_, _ = fmt.Scanln()
-
-	cmd := exec.Command(pc.Config.AIAssistantCommand) //nolint:gosec // AI assistant command is user-configured
-	cmd.Stdin = os.Stdin
-	cmd.Stdout = os.Stdout
-	cmd.Stderr = os.Stderr
-
-	if err := cmd.Run(); err != nil {
-		return fmt.Errorf("%s failed: %w", pc.Config.AIAssistantCommand, err)
-	}
-
-	return nil
+	return pc.runAssistant(prompt)
 }
 
 // createAmendPrompt creates a prompt for amending an existing cherry-pick PR
@@ -141,4 +115,45 @@ This cherry-pick PR was created by a bot but needs manual amendments. Common rea
 
 When done, exit the session. The changes will be force-pushed to update the existing PR.`,
 		prNumber, targetBranch, originalTitle)
+}
+
+// takesPrompt reports whether the assistant accepts its first message as
+// an argument, starting an interactive session with it already sent (as
+// `claude "<prompt>"` does). Others get the prompt to copy and paste.
+func takesPrompt(command string) bool {
+	return filepath.Base(command) == "claude"
+}
+
+// assistantArgs is how to launch the assistant with prompt.
+func assistantArgs(command, prompt string) []string {
+	if takesPrompt(command) {
+		return []string{prompt}
+	}
+	return nil
+}
+
+// runAssistant runs the AI assistant interactively in the current
+// directory, starting it with prompt where it can take one, and waits for
+// the user to exit it.
+func (pc *command) runAssistant(prompt string) error {
+	assistant := pc.Config.AIAssistantCommand
+	if takesPrompt(assistant) {
+		fmt.Printf("🤖 Starting %s with the context above as its first message.\n", assistant)
+		fmt.Printf("   Exit it when you're done, and the pick carries on.\n")
+	} else {
+		fmt.Printf("🤖 Starting %s session...\n", assistant)
+		fmt.Printf("💡 Copy the context above and paste it to start the conversation with the AI.\n")
+		fmt.Printf("   Press Enter to launch %s...\n", assistant)
+		_, _ = fmt.Scanln() // Ignore error, just waiting for Enter key
+	}
+
+	cmd := exec.Command(assistant, assistantArgs(assistant, prompt)...) //nolint:gosec // AI assistant command is user-configured
+	cmd.Stdin = os.Stdin
+	cmd.Stdout = os.Stdout
+	cmd.Stderr = os.Stderr
+
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("%s failed: %w", assistant, err)
+	}
+	return nil
 }

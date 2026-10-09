@@ -97,3 +97,15 @@ func TestInWorktreeFailure(t *testing.T) {
 		t.Errorf("second try: %v", err)
 	}
 }
+
+func TestAssistantArgs(t *testing.T) {
+	if got := assistantArgs("claude", "fix it"); len(got) != 1 || got[0] != "fix it" {
+		t.Errorf("claude args = %q", got)
+	}
+	if got := assistantArgs("/home/me/.nix-profile/bin/claude", "fix it"); len(got) != 1 {
+		t.Errorf("claude by path args = %q", got)
+	}
+	if got := assistantArgs("cursor-agent", "fix it"); got != nil {
+		t.Errorf("cursor-agent args = %q, want the copy-and-paste flow", got)
+	}
+}
