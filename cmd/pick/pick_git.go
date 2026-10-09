@@ -17,45 +17,10 @@ func (*command) performGitFetch() error {
 	return cmd.Run()
 }
 
-// checkoutBranch switches to the target branch and force updates it to match upstream
-func (*command) checkoutBranch(branch string) error {
-	slog.Info("Checking out branch", "branch", branch)
-
-	checkoutCmd := exec.Command("git", "checkout", branch) //nolint:gosec // Branch name is from tracked config
-	checkoutCmd.Stdout = os.Stdout
-	checkoutCmd.Stderr = os.Stderr
-	if err := checkoutCmd.Run(); err != nil {
-		return fmt.Errorf("failed to checkout branch %s: %w", branch, err)
-	}
-
-	slog.Info("Updating branch to match upstream", "branch", branch, "upstream", fmt.Sprintf("origin/%s", branch))
-	resetCmd := exec.Command("git", "reset", "--hard", fmt.Sprintf("origin/%s", branch)) //nolint:gosec // Branch name is from tracked config
-	resetCmd.Stdout = os.Stdout
-	resetCmd.Stderr = os.Stderr
-	if err := resetCmd.Run(); err != nil {
-		return fmt.Errorf("failed to reset branch %s to upstream: %w", branch, err)
-	}
-
-	return nil
-}
-
-// createAndCheckoutBranch creates a new branch and checks it out, recreating if it already exists
-func (*command) createAndCheckoutBranch(branchName string) error {
-	slog.Info("Creating and checking out branch", "branch", branchName)
-
-	// Delete local branch if it exists (ignore error if branch doesn't exist)
-	deleteLocalCmd := exec.Command("git", "branch", "-D", branchName) //nolint:gosec // Branch name is from tracked config
-	_ = deleteLocalCmd.Run()
-
-	// Delete remote branch if it exists (ignore error if branch doesn't exist)
-	deleteRemoteCmd := exec.Command("git", "push", "origin", "--delete", branchName) //nolint:gosec // Branch name is from tracked config
-	_ = deleteRemoteCmd.Run()
-
-	// Create and checkout the new branch
-	cmd := exec.Command("git", "checkout", "-b", branchName) //nolint:gosec // Branch name is from tracked config
-	cmd.Stdout = os.Stdout
-	cmd.Stderr = os.Stderr
-	return cmd.Run()
+// deleteRemoteBranch deletes a remote branch if it exists, so a re-pick
+// starts afresh (errors, such as it not existing, are ignored).
+func (*command) deleteRemoteBranch(branchName string) {
+	_ = exec.Command("git", "push", "origin", "--delete", branchName).Run() //nolint:gosec // Branch name is from tracked config
 }
 
 // performCherryPick executes the git cherry-pick command with AI integration for conflicts
@@ -93,7 +58,8 @@ func (pc *command) performCherryPick(sha string) error {
 				return fmt.Errorf("conflicts still remain after AI session")
 			}
 
-			if _, err := os.Stat(".git/CHERRY_PICK_HEAD"); os.IsNotExist(err) {
+			// In a worktree, .git is a file: ask git where its state lives.
+			if !cherryPickInProgress() {
 				slog.Info("Cherry-pick appears to be already complete")
 				return nil
 			}
@@ -253,24 +219,13 @@ func (*command) fetchPRBranch(prNumber int) error {
 
 	slog.Info("Fetching PR branch", "pr", prNumber, "local_branch", localBranch)
 
-	// Delete local branch if exists (to ensure fresh fetch)
-	deleteCmd := exec.Command("git", "branch", "-D", localBranch) //nolint:gosec // PR number is from tracked config
-	_ = deleteCmd.Run()                                           // Ignore error if branch doesn't exist
-
-	fetchCmd := exec.Command("git", "fetch", "origin", refSpec) //nolint:gosec // PR number is from tracked config
+	// Fetch into the local branch, replacing it (+), without checking it
+	// out: the amend happens in a worktree.
+	fetchCmd := exec.Command("git", "fetch", "origin", "+"+refSpec) //nolint:gosec // PR number is from tracked config
 	fetchCmd.Stdout = os.Stdout
 	fetchCmd.Stderr = os.Stderr
 	if err := fetchCmd.Run(); err != nil {
 		return fmt.Errorf("failed to fetch PR #%d: %w", prNumber, err)
-	}
-
-	// Checkout the fetched branch
-	slog.Info("Checking out fetched PR branch", "branch", localBranch)
-	checkoutCmd := exec.Command("git", "checkout", localBranch) //nolint:gosec // PR number is from tracked config
-	checkoutCmd.Stdout = os.Stdout
-	checkoutCmd.Stderr = os.Stderr
-	if err := checkoutCmd.Run(); err != nil {
-		return fmt.Errorf("failed to checkout pr-%d: %w", prNumber, err)
 	}
 
 	return nil
@@ -284,4 +239,15 @@ func (*command) forcePushBranch(localBranch, remoteBranch string) error {
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
 	return cmd.Run()
+}
+
+// cherryPickInProgress reports whether a cherry-pick is still under way in
+// the current checkout or worktree.
+func cherryPickInProgress() bool {
+	out, err := exec.Command("git", "rev-parse", "--git-path", "CHERRY_PICK_HEAD").Output()
+	if err != nil {
+		return false
+	}
+	_, err = os.Stat(strings.TrimSpace(string(out)))
+	return err == nil
 }

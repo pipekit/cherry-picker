@@ -97,15 +97,15 @@ Each command is in its own package with a `New<Command>Cmd()` factory function:
 The `pick` command (`cmd/pick/pick.go`) is specifically for handling cherry-picks that automated bots couldn't complete. It orchestrates:
 1. **Validate PR has `failed` status** (bot attempted but failed)
 2. Fetch PR merge commit SHA
-3. For each target branch:
-   - Checkout and reset to upstream
-   - Create cherry-pick branch (`cherry-pick-<prnum>-<target>`)
+3. For each target branch, in a fresh git worktree (`cmd/pick/pick_worktree.go`) beside the checkout it's run from, which is never checked out or reset (and so needn't be clean):
+   - Create the worktree at `origin/<target>` on a new cherry-pick branch (`cherry-pick-<prnum>-<target>`), named `<checkout>-cherry-pick-<prnum>-<target>`
    - Execute `git cherry-pick -x --signoff`
    - On conflicts: launch interactive AI assistant session with context prompt
    - Post-AI: verify conflicts resolved, complete cherry-pick
    - Reorder Signed-off-by lines to end of commit message
    - Push branch
    - Create PR via GitHub API
+   - Remove the worktree (a failed pick leaves it, and its path is printed; a later pick refuses rather than delete it)
    - Save status immediately (incremental saves per branch)
 
 **Workflow Context**: Normal cherry-picks are handled by automated bots (e.g., argo-cd-cherry-pick-bot). The `pick` command is only needed when:
@@ -118,8 +118,8 @@ The `pick` command (`cmd/pick/pick.go`) is specifically for handling cherry-pick
 
 The `--force` flag enables amending existing bot-created cherry-pick PRs that need manual fixes:
 1. **Validate PR has `picked` status** with existing cherry-pick PR number
-2. Fetch existing PR branch via `git fetch origin pull/<number>/head:pr-<number>`
-3. Checkout the fetched branch
+2. Fetch existing PR branch via `git fetch origin +pull/<number>/head:pr-<number>`
+3. Check it out in a fresh worktree (`<checkout>-pr-<number>-amend`), not the current checkout
 4. Launch AI assistant with amend-specific prompt (different from conflict resolution)
 5. Get remote branch name via GitHub API
 6. Force push to update the existing PR

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/alan/cherry-picker/cmd"
@@ -88,9 +89,14 @@ func (pc *command) runPick(ctx context.Context) error {
 		return err
 	}
 
-	// Git operations
-	if err := commands.ValidateGitRepository(*pc.ConfigFile); err != nil {
-		return err
+	// Git operations happen in fresh worktrees (pick_worktree.go), so the
+	// checkout this runs from only has to be one: it needn't be clean.
+	if !commands.IsGitRepository() {
+		return fmt.Errorf("not in a git repository")
+	}
+	// Saves happen from the checkout; keep the config path valid wherever.
+	if abs, err := filepath.Abs(*pc.ConfigFile); err == nil {
+		*pc.ConfigFile = abs
 	}
 
 	// Get commit SHA only in normal mode (not needed for force amend)
@@ -245,27 +251,24 @@ func (*command) updateSingleBranchStatus(pr *cmd.TrackedPR, branch string, resul
 func (pc *command) performCherryPickForBranch(ctx context.Context, sha, branch string, prNumber int, originalTitle string) (*CherryPickResult, error) {
 	cherryPickBranch := fmt.Sprintf("cherry-pick-%d-%s", prNumber, branch)
 
-	if err := pc.checkoutBranch(branch); err != nil {
-		return nil, err
-	}
-
-	if err := pc.createAndCheckoutBranch(cherryPickBranch); err != nil {
-		return nil, fmt.Errorf("failed to create branch %s: %w", cherryPickBranch, err)
-	}
-
-	if err := pc.performCherryPick(sha); err != nil {
-		return nil, fmt.Errorf("git cherry-pick failed for commit %s: %w", sha[:8], err)
-	}
-
-	if err := pc.moveSignedOffByLinesToEnd(); err != nil {
-		return nil, fmt.Errorf("failed to reorder Signed-off-by lines: %w", err)
-	}
-
-	if err := pc.pushBranch(cherryPickBranch); err != nil {
-		return nil, fmt.Errorf("git push failed for branch %s: %w", cherryPickBranch, err)
-	}
-
-	cherryPickPRNumber, err := pc.createCherryPickPR(ctx, cherryPickBranch, branch, prNumber, originalTitle)
+	// The remote copy of the branch is replaced, as before; the local one
+	// is (re)created in the worktree.
+	pc.deleteRemoteBranch(cherryPickBranch)
+	var cherryPickPRNumber int
+	err := inWorktree(cherryPickBranch, "origin/"+branch, cherryPickBranch, func() error {
+		if err := pc.performCherryPick(sha); err != nil {
+			return fmt.Errorf("git cherry-pick failed for commit %s: %w", sha[:8], err)
+		}
+		if err := pc.moveSignedOffByLinesToEnd(); err != nil {
+			return fmt.Errorf("failed to reorder Signed-off-by lines: %w", err)
+		}
+		if err := pc.pushBranch(cherryPickBranch); err != nil {
+			return fmt.Errorf("git push failed for branch %s: %w", cherryPickBranch, err)
+		}
+		var err error
+		cherryPickPRNumber, err = pc.createCherryPickPR(ctx, cherryPickBranch, branch, prNumber, originalTitle)
+		return err
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -302,15 +305,19 @@ func (pc *command) performForceAmendForBranch(ctx context.Context, branch string
 		return nil, fmt.Errorf("failed to get PR #%d head branch: %w", existingPRNumber, err)
 	}
 
-	// Launch AI assistant with amend-specific prompt
-	if err := pc.launchAmendAIAssistant(existingPRNumber, branch, trackedPR.Title); err != nil {
-		return nil, fmt.Errorf("AI assistant session failed: %w", err)
-	}
-
-	// Force push to update the existing PR
+	// Amend in a worktree on the PR's branch, then force push it.
 	localBranch := fmt.Sprintf("pr-%d", existingPRNumber)
-	if err := pc.forcePushBranch(localBranch, remoteBranch); err != nil {
-		return nil, fmt.Errorf("failed to force push: %w", err)
+	err = inWorktree(localBranch+"-amend", localBranch, "", func() error {
+		if err := pc.launchAmendAIAssistant(existingPRNumber, branch, trackedPR.Title); err != nil {
+			return fmt.Errorf("AI assistant session failed: %w", err)
+		}
+		if err := pc.forcePushBranch(localBranch, remoteBranch); err != nil {
+			return fmt.Errorf("failed to force push: %w", err)
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
 	}
 
 	fmt.Printf("Updated existing PR #%d for branch: %s\n", existingPRNumber, branch)
