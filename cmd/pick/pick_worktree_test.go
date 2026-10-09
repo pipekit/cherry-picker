@@ -51,7 +51,7 @@ func TestInWorktree(t *testing.T) {
 	dir := repo(t)
 	t.Chdir(dir)
 	var ranIn, branch string
-	err := inWorktree("cherry-pick-1-release-1.0", "release-1.0", "cherry-pick-1-release-1.0", func() error {
+	err := inWorktree("cherry-pick-1-release-1.0", "release-1.0", "cherry-pick-1-release-1.0", func(bool) error {
 		ranIn, _ = os.Getwd()
 		branch = git(t, ".", "branch", "--show-current")
 		return nil
@@ -80,21 +80,71 @@ func TestInWorktree(t *testing.T) {
 	}
 }
 
-// TestInWorktreeFailure: a failed pick keeps its worktree, and a second
-// try refuses rather than delete it.
-func TestInWorktreeFailure(t *testing.T) {
+// TestResumeStoppedPick: a pick stopped mid-way (here, once its conflicts
+// were resolved but before the cherry-pick was completed) carries on when
+// run again, in the worktree it left, and then cleans up.
+func TestResumeStoppedPick(t *testing.T) {
 	dir := repo(t)
 	t.Chdir(dir)
-	boom := errors.New("conflicts remain")
-	if err := inWorktree("p", "release-1.0", "p", func() error { return boom }); !errors.Is(err, boom) {
-		t.Fatalf("err = %v", err)
+	write := func(d, body string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(d, "a.txt"), []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
 	}
-	if _, err := os.Stat(dir + "-p"); err != nil {
-		t.Fatalf("worktree gone after a failure: %v", err)
+	// main changes a.txt one way, the release branch another: a conflict.
+	write(dir, "main\n")
+	git(t, dir, "commit", "-q", "-am", "change a on main")
+	sha := git(t, dir, "rev-parse", "HEAD")
+	git(t, dir, "checkout", "-q", "release-1.0")
+	write(dir, "release\n")
+	git(t, dir, "commit", "-q", "-am", "change a on release")
+	git(t, dir, "checkout", "-q", "my-feature")
+
+	// First run: the cherry-pick conflicts and the run stops there.
+	stopped := errors.New("stopped")
+	err := inWorktree("p", "release-1.0", "p", func(bool) error {
+		_ = exec.Command("git", "-c", "commit.gpgsign=false", "cherry-pick", "-x", sha).Run()
+		return stopped
+	})
+	if !errors.Is(err, stopped) {
+		t.Fatalf("first run: %v", err)
 	}
-	err := inWorktree("p", "release-1.0", "p", func() error { return nil })
-	if err == nil || !strings.Contains(err.Error(), "already exists") {
-		t.Errorf("second try: %v", err)
+	wt := dir + "-p"
+	write(wt, "resolved\n")
+	git(t, wt, "add", "a.txt")
+
+	// Second run resumes: no conflicts left, so it completes the pick.
+	t.Setenv("GIT_CONFIG_COUNT", "1")
+	t.Setenv("GIT_CONFIG_KEY_0", "commit.gpgsign")
+	t.Setenv("GIT_CONFIG_VALUE_0", "false")
+	var resumed bool
+	err = inWorktree("p", "release-1.0", "p", func(r bool) error {
+		resumed = r
+		return (&command{}).resumeCherryPick(sha, "release-1.0")
+	})
+	if err != nil || !resumed {
+		t.Fatalf("second run: resumed=%v err=%v", resumed, err)
+	}
+	if msg := git(t, dir, "log", "-1", "--format=%B", "p"); !strings.Contains(msg, "cherry picked from commit "+sha) {
+		t.Errorf("branch p's tip = %q, want the cherry-pick", msg)
+	}
+	if _, err = os.Stat(wt); !os.IsNotExist(err) {
+		t.Errorf("worktree left after the resumed pick finished: %v", err)
+	}
+}
+
+// TestInWorktreeNotOurs: a directory in the way that isn't the pick's
+// worktree is refused, not touched.
+func TestInWorktreeNotOurs(t *testing.T) {
+	dir := repo(t)
+	t.Chdir(dir)
+	if err := os.MkdirAll(dir+"-p", 0o750); err != nil {
+		t.Fatal(err)
+	}
+	err := inWorktree("p", "release-1.0", "p", func(bool) error { return nil })
+	if err == nil || !strings.Contains(err.Error(), "isn't this pick's worktree") {
+		t.Errorf("err = %v", err)
 	}
 }
 

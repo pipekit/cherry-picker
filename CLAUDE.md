@@ -105,7 +105,7 @@ The `pick` command (`cmd/pick/pick.go`) is specifically for handling cherry-pick
    - Reorder Signed-off-by lines to end of commit message
    - Push branch
    - Create PR via GitHub API
-   - Remove the worktree (a failed pick leaves it, and its path is printed; a later pick refuses rather than delete it)
+   - Remove the worktree. A failed or stopped pick leaves it, and running the same pick again resumes there (`resumeCherryPick`): it completes a resolved cherry-pick, relaunches the assistant if conflicts remain, or goes straight to the push. A directory in the way that isn't the pick's worktree is refused
    - Save status immediately (incremental saves per branch)
 
 **Workflow Context**: Normal cherry-picks are handled by automated bots (e.g., argo-cd-cherry-pick-bot). The `pick` command is only needed when:

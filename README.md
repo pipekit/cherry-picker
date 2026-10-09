@@ -118,7 +118,7 @@ Cherry-pick PRs that the automated bot couldn't handle due to conflicts:
 This command handles cherry-picks that failed with the automated bot. It will:
 
 - **Requirement**: PR must have `failed` status for the target branch
-- Work in a fresh git worktree beside your checkout (`<checkout>-cherry-pick-<prnum>-<target>`): your checkout is never switched or reset, so it can have work in progress. The worktree is removed once the PR is created; if the pick fails it's kept, and its path printed, for you to finish there
+- Work in a fresh git worktree beside your checkout (`<checkout>-cherry-pick-<prnum>-<target>`): your checkout is never switched or reset, so it can have work in progress. The worktree is removed once the PR is created. If the pick fails or is stopped part-way, it's kept, and running the same pick again resumes there: it finishes a cherry-pick whose conflicts you've resolved, brings the AI assistant back if conflicts remain, then pushes and opens the PR
 - Create a new branch (`cherry-pick-<prnum>-<target>`)
 - Perform `git cherry-pick -x` with AI-assisted conflict resolution (with `claude` as the assistant, it starts with the conflict context already sent: no copy and paste)
 - Push the branch and create a cherry-pick PR

@@ -255,8 +255,12 @@ func (pc *command) performCherryPickForBranch(ctx context.Context, sha, branch s
 	// is (re)created in the worktree.
 	pc.deleteRemoteBranch(cherryPickBranch)
 	var cherryPickPRNumber int
-	err := inWorktree(cherryPickBranch, "origin/"+branch, cherryPickBranch, func() error {
-		if err := pc.performCherryPick(sha); err != nil {
+	err := inWorktree(cherryPickBranch, "origin/"+branch, cherryPickBranch, func(resumed bool) error {
+		pick := pc.performCherryPick
+		if resumed {
+			pick = func(sha string) error { return pc.resumeCherryPick(sha, "origin/"+branch) }
+		}
+		if err := pick(sha); err != nil {
 			return fmt.Errorf("git cherry-pick failed for commit %s: %w", sha[:8], err)
 		}
 		if err := pc.moveSignedOffByLinesToEnd(); err != nil {
@@ -307,7 +311,7 @@ func (pc *command) performForceAmendForBranch(ctx context.Context, branch string
 
 	// Amend in a worktree on the PR's branch, then force push it.
 	localBranch := fmt.Sprintf("pr-%d", existingPRNumber)
-	err = inWorktree(localBranch+"-amend", localBranch, "", func() error {
+	err = inWorktree(localBranch+"-amend", localBranch, "", func(bool) error {
 		if err := pc.launchAmendAIAssistant(existingPRNumber, branch, trackedPR.Title); err != nil {
 			return fmt.Errorf("AI assistant session failed: %w", err)
 		}

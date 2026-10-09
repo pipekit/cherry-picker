@@ -1,6 +1,7 @@
 package pick
 
 import (
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
@@ -31,54 +32,85 @@ func (pc *command) performCherryPick(sha string) error {
 	cmd.Stderr = os.Stderr
 
 	err := cmd.Run()
-	if err != nil {
-		if pc.isConflictError(err) {
-			slog.Warn("Cherry-pick conflicts detected, attempting AI-assisted resolution")
-
-			if resolveErr := pc.launchInteractiveAIAssistant(sha); resolveErr != nil {
-				slog.Error("Failed to launch AI assistant", "error", resolveErr)
-				fmt.Printf("   - You can resolve conflicts manually using standard Git tools\n")
-				fmt.Printf("   - Run 'git cherry-pick --abort' to cancel, or resolve and 'git cherry-pick --continue'\n")
-				return fmt.Errorf("cherry-pick failed and AI assistant launch failed: %w (original: %v)", resolveErr, err)
-			}
-
-			slog.Info("AI assistant session completed")
-			fmt.Println("   - Assuming conflicts have been resolved during the AI session")
-			fmt.Println("   - Checking if cherry-pick is complete...")
-
-			remainingConflicts, err := pc.getConflictedFiles()
-			if err != nil {
-				return fmt.Errorf("failed to check for remaining conflicts: %w", err)
-			}
-
-			if len(remainingConflicts) > 0 {
-				slog.Warn("Files still have conflicts after AI session", "conflicted_files", remainingConflicts)
-				fmt.Println("   - Please resolve these manually and run 'git cherry-pick --continue'")
-				fmt.Println("   - Or run 'git cherry-pick --abort' to cancel")
-				return fmt.Errorf("conflicts still remain after AI session")
-			}
-
-			// In a worktree, .git is a file: ask git where its state lives.
-			if !cherryPickInProgress() {
-				slog.Info("Cherry-pick appears to be already complete")
-				return nil
-			}
-
-			slog.Info("No conflicts remaining, completing cherry-pick commit")
-			continueCmd := exec.Command("git", "cherry-pick", "--continue")
-			continueCmd.Stdout = os.Stdout
-			continueCmd.Stderr = os.Stderr
-			if continueErr := continueCmd.Run(); continueErr != nil {
-				return fmt.Errorf("failed to complete cherry-pick: %w", continueErr)
-			}
-
-			slog.Info("Cherry-pick completed with AI-assisted conflict resolution")
-			return nil
-		}
-
+	if err == nil {
+		return nil
+	}
+	if !pc.isConflictError(err) {
 		return err
 	}
+	slog.Warn("Cherry-pick conflicts detected, attempting AI-assisted resolution")
+	return pc.finishCherryPick(sha, err)
+}
 
+// resumeCherryPick carries on a pick in a worktree an earlier run left: a
+// cherry-pick still under way is finished (with the AI assistant again if
+// conflicts remain), one never started is started, and a finished one is
+// left for the push.
+func (pc *command) resumeCherryPick(sha, base string) error {
+	if cherryPickInProgress() {
+		conflicts, err := pc.getConflictedFiles()
+		if err != nil {
+			return fmt.Errorf("failed to check for remaining conflicts: %w", err)
+		}
+		if len(conflicts) == 0 {
+			slog.Info("Resuming: conflicts are resolved, completing the cherry-pick")
+			return continueCherryPick()
+		}
+		slog.Info("Resuming: conflicts remain, back to the AI assistant", "conflicted_files", conflicts)
+		return pc.finishCherryPick(sha, errors.New("conflicts remain"))
+	}
+	out, err := exec.Command("git", "rev-list", "--count", base+"..HEAD").Output() //nolint:gosec // base is origin/<branch> from tracked config
+	if err != nil {
+		return fmt.Errorf("checking the worktree's progress: %w", err)
+	}
+	if strings.TrimSpace(string(out)) == "0" {
+		slog.Info("Resuming: nothing picked yet")
+		return pc.performCherryPick(sha)
+	}
+	slog.Info("Resuming: the cherry-pick is already committed")
+	return nil
+}
+
+// finishCherryPick resolves a conflicted cherry-pick with the AI assistant
+// and completes it. cause is what stopped the cherry-pick.
+func (pc *command) finishCherryPick(sha string, cause error) error {
+	if resolveErr := pc.launchInteractiveAIAssistant(sha); resolveErr != nil {
+		slog.Error("Failed to launch AI assistant", "error", resolveErr)
+		fmt.Printf("   - You can resolve conflicts manually using standard Git tools\n")
+		fmt.Printf("   - Run 'git cherry-pick --abort' to cancel, or resolve and 'git cherry-pick --continue'\n")
+		return fmt.Errorf("cherry-pick failed and AI assistant launch failed: %w (original: %v)", resolveErr, cause)
+	}
+
+	slog.Info("AI assistant session completed")
+	fmt.Println("   - Checking if cherry-pick is complete...")
+
+	remainingConflicts, err := pc.getConflictedFiles()
+	if err != nil {
+		return fmt.Errorf("failed to check for remaining conflicts: %w", err)
+	}
+	if len(remainingConflicts) > 0 {
+		slog.Warn("Files still have conflicts after AI session", "conflicted_files", remainingConflicts)
+		fmt.Println("   - Resolve them, then run the same pick again to carry on")
+		return fmt.Errorf("conflicts still remain after AI session")
+	}
+
+	// In a worktree, .git is a file: ask git where its state lives.
+	if !cherryPickInProgress() {
+		slog.Info("Cherry-pick appears to be already complete")
+		return nil
+	}
+	return continueCherryPick()
+}
+
+func continueCherryPick() error {
+	slog.Info("No conflicts remaining, completing cherry-pick commit")
+	cmd := exec.Command("git", "-c", "core.editor=true", "cherry-pick", "--continue")
+	cmd.Stdout = os.Stdout
+	cmd.Stderr = os.Stderr
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("failed to complete cherry-pick: %w", err)
+	}
+	slog.Info("Cherry-pick completed")
 	return nil
 }
 
