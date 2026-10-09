@@ -46,7 +46,8 @@ func MergePRs(ctx context.Context, client *github.Client, config *Config, prNumb
 func mergeSinglePR(ctx context.Context, client *github.Client, pr *TrackedPR) error {
 	slog.Info("Merging PR", "pr", pr.Number)
 
-	if err := client.MergePR(ctx, pr.Number, "squash"); err != nil {
+	// Recorded CI status can be stale or wrong: GitHub decides, now.
+	if err := client.MergePRIfGreen(ctx, pr.Number, "squash"); err != nil {
 		return fmt.Errorf("failed to merge PR #%d: %w", pr.Number, err)
 	}
 

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"strings"
 
 	"github.com/google/go-github/v80/github"
 )
@@ -130,6 +131,46 @@ func (c *Client) MergePR(ctx context.Context, prNumber int, mergeMethod string) 
 		return fmt.Errorf("PR #%d merge was not successful: %s", prNumber, mergeResult.GetMessage())
 	}
 
+	return nil
+}
+
+// MergePRIfGreen merges a pull request only if CI on its current head is
+// green right now, asking GitHub rather than trusting recorded state: every
+// check must have finished, and none failed. The merge is pinned to the
+// head it checked, so a push in between fails the merge rather than
+// merging untested code. DCO checks count (dependency PRs aren't filtered).
+func (c *Client) MergePRIfGreen(ctx context.Context, prNumber int, mergeMethod string) error {
+	pr, _, err := c.client.PullRequests.Get(ctx, c.org, c.repo, prNumber)
+	if err != nil {
+		return fmt.Errorf("failed to get PR #%d: %w", prNumber, err)
+	}
+	if pr.Mergeable != nil && !*pr.Mergeable {
+		return fmt.Errorf("PR #%d is not mergeable (conflicts may exist)", prNumber)
+	}
+	sha := pr.GetHead().GetSHA()
+	ci, err := c.GetFullCIStatusWithoutDCOFilter(ctx, sha)
+	if err != nil {
+		return fmt.Errorf("refusing to merge PR #%d: couldn't check its CI: %w", prNumber, err)
+	}
+	if ci.Status != "passing" {
+		if len(ci.FailingChecks) > 0 {
+			return fmt.Errorf("refusing to merge PR #%d: CI is %s (%s)", prNumber, ci.Status, strings.Join(ci.FailingChecks, ", "))
+		}
+		return fmt.Errorf("refusing to merge PR #%d: CI is %s", prNumber, ci.Status)
+	}
+	opts := &github.PullRequestOptions{
+		CommitTitle: fmt.Sprintf("%s (#%d)", pr.GetTitle(), prNumber),
+		MergeMethod: mergeMethod,
+		SHA:         sha,
+	}
+	slog.Debug("GitHub API: Merging PR with green CI", "org", c.org, "repo", c.repo, "pr", prNumber, "sha", sha)
+	res, _, err := c.client.PullRequests.Merge(ctx, c.org, c.repo, prNumber, "", opts)
+	if err != nil {
+		return fmt.Errorf("failed to merge PR #%d: %w", prNumber, err)
+	}
+	if !res.GetMerged() {
+		return fmt.Errorf("PR #%d merge was not successful: %s", prNumber, res.GetMessage())
+	}
 	return nil
 }
 

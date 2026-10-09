@@ -55,6 +55,32 @@ func (checker *CIStatusChecker) isDCOCheck(checkName string) bool {
 	return false
 }
 
+// listCheckRuns returns every check run on a commit, page by page. A big
+// repo has more than the API's default page of 30: reading only the first
+// page missed failures on later ones.
+func (checker *CIStatusChecker) listCheckRuns(ctx context.Context, sha string) ([]*github.CheckRun, error) {
+	return paginatedList(func(page int) ([]*github.CheckRun, *github.Response, error) {
+		opts := &github.ListCheckRunsOptions{ListOptions: github.ListOptions{PerPage: 100, Page: page}}
+		res, resp, err := checker.client.client.Checks.ListCheckRunsForRef(ctx, checker.client.org, checker.client.repo, sha, opts)
+		if err != nil {
+			return nil, nil, err
+		}
+		return res.CheckRuns, resp, nil
+	})
+}
+
+// listStatuses returns every commit status on a commit, page by page.
+func (checker *CIStatusChecker) listStatuses(ctx context.Context, sha string) ([]*github.RepoStatus, error) {
+	return paginatedList(func(page int) ([]*github.RepoStatus, *github.Response, error) {
+		opts := &github.ListOptions{PerPage: 100, Page: page}
+		res, resp, err := checker.client.client.Repositories.GetCombinedStatus(ctx, checker.client.org, checker.client.repo, sha, opts)
+		if err != nil {
+			return nil, nil, err
+		}
+		return res.Statuses, resp, nil
+	})
+}
+
 // GetStatus returns the overall CI status for a commit SHA
 func (checker *CIStatusChecker) GetStatus(ctx context.Context, sha string) (string, error) {
 	// Get both combined status and check runs for more accurate status
@@ -103,14 +129,14 @@ func (checker *CIStatusChecker) getDetailedStatus(ctx context.Context, sha strin
 // getCombinedStatus gets traditional commit status, filtering DCO checks
 func (checker *CIStatusChecker) getCombinedStatus(ctx context.Context, sha string) (string, error) {
 	slog.Debug("GitHub API: Getting combined status", "org", checker.client.org, "repo", checker.client.repo, "sha", sha)
-	status, _, err := checker.client.client.Repositories.GetCombinedStatus(ctx, checker.client.org, checker.client.repo, sha, nil)
+	statuses, err := checker.listStatuses(ctx, sha)
 	if err != nil {
 		return "unknown", err
 	}
 
 	// Filter out DCO-related statuses
 	var relevantStatuses []*github.RepoStatus
-	for _, s := range status.Statuses {
+	for _, s := range statuses {
 		if !checker.isDCOCheck(s.GetContext()) {
 			relevantStatuses = append(relevantStatuses, s)
 		}
@@ -157,12 +183,12 @@ func (*CIStatusChecker) evaluateStatuses(statuses []*github.RepoStatus) string {
 // getCheckRunsStatus gets status from GitHub Actions and modern check runs
 func (checker *CIStatusChecker) getCheckRunsStatus(ctx context.Context, sha string) (string, error) {
 	slog.Debug("GitHub API: Listing check runs", "org", checker.client.org, "repo", checker.client.repo, "sha", sha)
-	checkRuns, _, err := checker.client.client.Checks.ListCheckRunsForRef(ctx, checker.client.org, checker.client.repo, sha, nil)
+	checkRuns, err := checker.listCheckRuns(ctx, sha)
 	if err != nil {
 		return "unknown", err
 	}
 
-	if len(checkRuns.CheckRuns) == 0 {
+	if len(checkRuns) == 0 {
 		return "unknown", nil
 	}
 
@@ -170,7 +196,7 @@ func (checker *CIStatusChecker) getCheckRunsStatus(ctx context.Context, sha stri
 	hasFailed := false
 	hasCompleted := false
 
-	for _, run := range checkRuns.CheckRuns {
+	for _, run := range checkRuns {
 		// Skip DCO checks
 		if checker.isDCOCheck(run.GetName()) {
 			continue
@@ -268,7 +294,7 @@ func (checker *CIStatusChecker) GetStatusWithFailingChecks(ctx context.Context, 
 // getCombinedStatusWithFailing gets traditional commit status with failing check names
 func (checker *CIStatusChecker) getCombinedStatusWithFailing(ctx context.Context, sha string) (string, []string, error) {
 	slog.Debug("GitHub API: Getting combined status", "org", checker.client.org, "repo", checker.client.repo, "sha", sha)
-	status, _, err := checker.client.client.Repositories.GetCombinedStatus(ctx, checker.client.org, checker.client.repo, sha, nil)
+	statuses, err := checker.listStatuses(ctx, sha)
 	if err != nil {
 		return "unknown", nil, err
 	}
@@ -276,7 +302,7 @@ func (checker *CIStatusChecker) getCombinedStatusWithFailing(ctx context.Context
 	var relevantStatuses []*github.RepoStatus
 	var failingChecks []string
 
-	for _, s := range status.Statuses {
+	for _, s := range statuses {
 		if checker.isDCOCheck(s.GetContext()) {
 			continue
 		}
@@ -296,12 +322,12 @@ func (checker *CIStatusChecker) getCombinedStatusWithFailing(ctx context.Context
 // getCheckRunsStatusWithFailing gets check runs status with failing check names
 func (checker *CIStatusChecker) getCheckRunsStatusWithFailing(ctx context.Context, sha string) (string, []string, error) {
 	slog.Debug("GitHub API: Listing check runs", "org", checker.client.org, "repo", checker.client.repo, "sha", sha)
-	checkRuns, _, err := checker.client.client.Checks.ListCheckRunsForRef(ctx, checker.client.org, checker.client.repo, sha, nil)
+	checkRuns, err := checker.listCheckRuns(ctx, sha)
 	if err != nil {
 		return "unknown", nil, err
 	}
 
-	if len(checkRuns.CheckRuns) == 0 {
+	if len(checkRuns) == 0 {
 		return "unknown", nil, nil
 	}
 
@@ -310,7 +336,7 @@ func (checker *CIStatusChecker) getCheckRunsStatusWithFailing(ctx context.Contex
 	hasCompleted := false
 	var failingChecks []string
 
-	for _, run := range checkRuns.CheckRuns {
+	for _, run := range checkRuns {
 		if checker.isDCOCheck(run.GetName()) {
 			continue
 		}
