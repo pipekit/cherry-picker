@@ -80,7 +80,7 @@ func TestCherryPicks(t *testing.T) {
 		t.Errorf("merge args = %v", args)
 	}
 	pick := o.CherryPicks[2]
-	if len(pick.Actions) != 1 || !slices.Equal(pick.Actions[0].Command,
+	if len(pick.Actions) != 1 || pick.Actions[0].Dir != "/home/me" || !slices.Equal(pick.Actions[0].Command,
 		[]string{"/bin/cherry-picker", "--config", "/home/me/cp.yaml", "pick", "100", "release-3.7"}) {
 		t.Errorf("pick card = %+v", pick)
 	}

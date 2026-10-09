@@ -7,6 +7,7 @@ package deck
 
 import (
 	"fmt"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strconv"
@@ -48,8 +49,12 @@ type Check struct {
 // user runs it at a terminal (the deck's TUI does this) rather than the
 // daemon.
 type Action struct {
-	ID      string   `json:"id"`
-	Label   string   `json:"label"`
+	ID    string `json:"id"`
+	Label string `json:"label"`
+	// Dir is where an interactive command must run: pick works on the git
+	// checkout it starts in, so it's the checkout cherry-picker's state
+	// lives in, never a guess.
+	Dir     string   `json:"dir,omitempty"`
 	Command []string `json:"command,omitempty"`
 }
 
@@ -192,7 +197,7 @@ func buildCherryPicks(o *Offers, st *state.Config, exe, configFile string) {
 				c := Card{
 					ID: id, Title: fmt.Sprintf("Cherry-pick #%d to %s: %s", pr.Number, branch, pr.Title),
 					Kind: "oss", Effort: "medium", Link: prURL(st, pr.Number), Status: "the bot couldn't cherry-pick it",
-					Actions: []Action{{ID: "pick", Label: "Pick it with AI help",
+					Actions: []Action{{ID: "pick", Label: "Pick it with AI help", Dir: filepath.Dir(configFile),
 						Command: []string{exe, "--config", configFile, "pick", n, branch}}},
 				}
 				if bs.PR != nil && bs.PR.Number != 0 {
