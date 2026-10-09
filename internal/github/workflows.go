@@ -99,47 +99,16 @@ func (c *Client) retryWorkflowRun(ctx context.Context, runID int64) error {
 	return nil
 }
 
-// MergePR merges a pull request using the specified merge method
-func (c *Client) MergePR(ctx context.Context, prNumber int, mergeMethod string) error {
-	// Get the PR to find its head SHA for merge validation
-	slog.Debug("GitHub API: Getting PR for merge", "org", c.org, "repo", c.repo, "pr", prNumber)
-	pr, _, err := c.client.PullRequests.Get(ctx, c.org, c.repo, prNumber)
-	if err != nil {
-		return fmt.Errorf("failed to get PR #%d: %w", prNumber, err)
-	}
-
-	// Check if PR is mergeable (can be nil, true, or false)
-	if pr.Mergeable != nil && !*pr.Mergeable {
-		return fmt.Errorf("PR #%d is not mergeable (conflicts may exist)", prNumber)
-	}
-
-	// Prepare merge options with squash method
-	commitTitle := fmt.Sprintf("%s (#%d)", pr.GetTitle(), prNumber)
-	mergeOptions := &github.PullRequestOptions{
-		CommitTitle: commitTitle,
-		MergeMethod: mergeMethod,
-	}
-
-	// Perform the merge
-	slog.Debug("GitHub API: Merging PR", "org", c.org, "repo", c.repo, "pr", prNumber, "method", mergeMethod)
-	mergeResult, _, err := c.client.PullRequests.Merge(ctx, c.org, c.repo, prNumber, "", mergeOptions)
-	if err != nil {
-		return fmt.Errorf("failed to merge PR #%d: %w", prNumber, err)
-	}
-
-	if !mergeResult.GetMerged() {
-		return fmt.Errorf("PR #%d merge was not successful: %s", prNumber, mergeResult.GetMessage())
-	}
-
-	return nil
-}
-
 // MergePRIfGreen merges a pull request only if CI on its current head is
 // green right now, asking GitHub rather than trusting recorded state: every
 // check must have finished, and none failed. The merge is pinned to the
 // head it checked, so a push in between fails the merge rather than
-// merging untested code. DCO checks count (dependency PRs aren't filtered).
-func (c *Client) MergePRIfGreen(ctx context.Context, prNumber int, mergeMethod string) error {
+// merging untested code. ignoreDCO leaves DCO checks out, as cherry-pick
+// PRs' CI status does; dependency PRs count them.
+//
+// It's the only way cherry-picker merges: recorded CI status can be stale
+// or wrong.
+func (c *Client) MergePRIfGreen(ctx context.Context, prNumber int, mergeMethod string, ignoreDCO bool) error {
 	pr, _, err := c.client.PullRequests.Get(ctx, c.org, c.repo, prNumber)
 	if err != nil {
 		return fmt.Errorf("failed to get PR #%d: %w", prNumber, err)
@@ -149,6 +118,9 @@ func (c *Client) MergePRIfGreen(ctx context.Context, prNumber int, mergeMethod s
 	}
 	sha := pr.GetHead().GetSHA()
 	ci, err := c.GetFullCIStatusWithoutDCOFilter(ctx, sha)
+	if ignoreDCO {
+		ci, err = c.GetFullCIStatus(ctx, sha)
+	}
 	if err != nil {
 		return fmt.Errorf("refusing to merge PR #%d: couldn't check its CI: %w", prNumber, err)
 	}

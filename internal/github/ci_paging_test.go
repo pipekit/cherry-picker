@@ -100,12 +100,18 @@ func TestCIStatusReadsEveryPage(t *testing.T) {
 
 func TestMergePRIfGreen(t *testing.T) {
 	f := &fakeRepo{failing: "Lint"}
-	err := fakeClient(t, f).MergePRIfGreen(t.Context(), 7, "squash")
+	err := fakeClient(t, f).MergePRIfGreen(t.Context(), 7, "squash", false)
 	if err == nil || !strings.Contains(err.Error(), "refusing to merge PR #7: CI is failing (Lint)") || f.merged != "" {
 		t.Errorf("red CI: err = %v, merged %q", err, f.merged)
 	}
 	f = &fakeRepo{}
-	if err = fakeClient(t, f).MergePRIfGreen(t.Context(), 7, "squash"); err != nil || f.merged != "abc" {
+	if err = fakeClient(t, f).MergePRIfGreen(t.Context(), 7, "squash", false); err != nil || f.merged != "abc" {
 		t.Errorf("green CI: err = %v, merged at %q, want pinned to abc", err, f.merged)
+	}
+	// A cherry-pick PR (DCO ignored) is held to the same live check.
+	f = &fakeRepo{failing: "Build"}
+	err = fakeClient(t, f).MergePRIfGreen(t.Context(), 7, "squash", true)
+	if err == nil || !strings.Contains(err.Error(), "CI is failing (Build)") || f.merged != "" {
+		t.Errorf("cherry-pick, red CI: err = %v, merged %q", err, f.merged)
 	}
 }

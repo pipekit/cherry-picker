@@ -129,7 +129,8 @@ func (mc *command) mergeBranchPR(ctx context.Context, trackedPR *cmd.TrackedPR, 
 func (*command) mergeBranchOperation(ctx context.Context, client *github.Client, _ *cmd.Config, trackedPR *cmd.TrackedPR, branchName string, branchStatus cmd.BranchStatus) error {
 	slog.Info("Merging PR", "original_pr", trackedPR.Number, "cherry_pick_pr", branchStatus.PR.Number, "branch", branchName)
 
-	err := client.MergePR(ctx, branchStatus.PR.Number, "squash")
+	// Recorded CI status can be stale or wrong: GitHub decides, now.
+	err := client.MergePRIfGreen(ctx, branchStatus.PR.Number, "squash", true)
 	if err != nil {
 		return fmt.Errorf("failed to merge PR #%d branch %s (cherry-pick PR #%d): %w",
 			trackedPR.Number, branchName, branchStatus.PR.Number, err)
