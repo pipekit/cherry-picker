@@ -173,14 +173,13 @@ func (d *deckLink) runClaims(ctx context.Context) bool {
 		return false
 	}
 	for _, cl := range claims {
-		args, ok := o.Command(cl.CardID, cl.Action)
+		steps, ok := o.Command(cl.CardID, cl.Action)
 		if !ok {
 			d.failures[cl.CardID] = failure{at: time.Now(), message: cl.Action + " no longer applies"}
 			slog.Warn("deck: action no longer applies", "card", cl.CardID, "action", cl.Action)
 			continue
 		}
-		slog.Info("deck: running action", "card", cl.CardID, "action", cl.Action, "args", args)
-		if err := d.run(ctx, exe, args); err != nil {
+		if err := d.runSteps(ctx, exe, cl, steps); err != nil {
 			d.failures[cl.CardID] = failure{at: time.Now(), message: cl.Action + " failed: " + err.Error()}
 			slog.Error("deck: action failed", "card", cl.CardID, "action", cl.Action, "error", err)
 			continue
@@ -188,6 +187,21 @@ func (d *deckLink) runClaims(ctx context.Context) bool {
 		delete(d.failures, cl.CardID)
 	}
 	return true
+}
+
+// runSteps runs an action's steps in order, stopping at the first that
+// fails: approve-and-merge never merges after a failed approval.
+func (d *deckLink) runSteps(ctx context.Context, exe string, cl deck.Claim, steps deck.Steps) error {
+	for _, args := range steps {
+		slog.Info("deck: running action", "card", cl.CardID, "action", cl.Action, "args", args)
+		if err := d.run(ctx, exe, args); err != nil {
+			if len(steps) > 1 {
+				return fmt.Errorf("%s: %w", args[0], err)
+			}
+			return err
+		}
+	}
+	return nil
 }
 
 func (d *deckLink) run(ctx context.Context, exe string, args []string) error {

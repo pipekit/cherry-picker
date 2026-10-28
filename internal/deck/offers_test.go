@@ -54,8 +54,17 @@ func TestDeps(t *testing.T) {
 		!slices.Equal(c.Checks, []deck.Check{{Name: "e2e"}, {Name: "Lint", Critical: true}}) {
 		t.Errorf("failing card = %+v", c)
 	}
-	if args, ok := o.Command(pre+"4", "merge"); !ok || !slices.Equal(args, []string{"merge", "4"}) {
-		t.Errorf("merge 4 = %v %v", args, ok)
+	if c := o.Deps[1]; len(c.Actions) != 1 || c.Actions[0].ID != "approve-merge" || c.Actions[0].Label != "Approve and merge" {
+		t.Errorf("unapproved card's actions = %+v, want just approve-and-merge", c.Actions)
+	}
+	steps, ok := o.Command(pre+"4", "approve-merge")
+	if !ok || len(steps) != 2 || !slices.Equal(steps[0], []string{"approve", "4"}) || !slices.Equal(steps[1], []string{"merge", "4"}) {
+		t.Errorf("approve-merge 4 = %v %v, want approve then merge", steps, ok)
+	}
+	for _, a := range []string{"approve", "merge"} {
+		if _, ok := o.Command(pre+"4", a); ok {
+			t.Errorf("unapproved card still offers %s on its own", a)
+		}
 	}
 	if c := o.Deps[4]; len(c.Actions) != 0 || c.Status != "CI failing after 3 runs: needs a look" {
 		t.Errorf("thrice-failed card = %+v", c)
@@ -76,8 +85,8 @@ func TestCherryPicks(t *testing.T) {
 	if merge.Link != "https://github.com/argoproj/argo-workflows/pull/201" || merge.Actions[0].ID != "merge" {
 		t.Errorf("merge card = %+v", merge)
 	}
-	if args, _ := o.Command(merge.ID, "merge"); !slices.Equal(args, []string{"merge", "100", "release-3.6"}) {
-		t.Errorf("merge args = %v", args)
+	if steps, _ := o.Command(merge.ID, "merge"); len(steps) != 1 || !slices.Equal(steps[0], []string{"merge", "100", "release-3.6"}) {
+		t.Errorf("merge steps = %v", steps)
 	}
 	pick := o.CherryPicks[2]
 	if len(pick.Actions) != 1 || pick.Actions[0].Dir != "/home/me" || !slices.Equal(pick.Actions[0].Command,

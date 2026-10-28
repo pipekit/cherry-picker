@@ -59,25 +59,28 @@ type Action struct {
 }
 
 // Offers are both sources' current offers, plus the cherry-picker
-// arguments that carry out each non-interactive action.
+// invocations that carry out each non-interactive action.
 type Offers struct {
-	commands    map[string]map[string][]string
+	commands    map[string]map[string]Steps
 	CherryPicks []Card
 	Deps        []Card
 }
 
-// Command returns the cherry-picker arguments for an action pressed on a
-// card, e.g. ["merge", "123"].
-func (o Offers) Command(cardID, action string) ([]string, bool) {
-	args, ok := o.commands[cardID][action]
-	return args, ok
+// Steps are the cherry-picker invocations that carry out one action, run
+// in order until one fails, e.g. [["approve", "123"], ["merge", "123"]].
+type Steps [][]string
+
+// Command returns the steps for an action pressed on a card.
+func (o Offers) Command(cardID, action string) (Steps, bool) {
+	steps, ok := o.commands[cardID][action]
+	return steps, ok
 }
 
-func (o *Offers) add(list *[]Card, c Card, commands map[string][]string) {
+func (o *Offers) add(list *[]Card, c Card, commands map[string]Steps) {
 	*list = append(*list, c)
 	if len(commands) > 0 {
 		if o.commands == nil {
-			o.commands = map[string]map[string][]string{}
+			o.commands = map[string]map[string]Steps{}
 		}
 		o.commands[c.ID] = commands
 	}
@@ -117,20 +120,20 @@ func failingChecks(checks []string) []Check {
 // stops offering another re-run and asks for a look instead.
 const maxRetries = 3
 
-// depRank orders dependency cards: merges first, then approvals, rebases
-// and CI re-runs.
+// depRank orders dependency cards: merges first, then approve-and-merges,
+// rebases and CI re-runs.
 func depRank(c Card) int {
 	if len(c.Actions) == 0 {
 		return 9
 	}
-	return map[string]int{"merge": 0, "approve": 1, "rebase": 2, "retry": 3}[c.Actions[0].ID]
+	return map[string]int{"merge": 0, "approve-merge": 1, "rebase": 2, "retry": 3}[c.Actions[0].ID]
 }
 
 func buildDeps(o *Offers, st *state.Config) {
 	prs := slices.Clone(st.Dependencies.TrackedPRs)
 	slices.SortFunc(prs, func(a, b depmerger.TrackedPR) int { return a.Number - b.Number })
 	var cards []Card
-	cmds := map[string]map[string][]string{}
+	cmds := map[string]map[string]Steps{}
 	for _, pr := range prs {
 		if pr.Merged {
 			continue
@@ -144,15 +147,17 @@ func buildDeps(o *Offers, st *state.Config) {
 		case pr.CIStatus == depmerger.CIStatusPassing && pr.HasConflicts():
 			c.Status = "merge conflicts"
 			c.Actions = []Action{{ID: "rebase", Label: "Ask Renovate to rebase"}}
-			cmds[c.ID] = map[string][]string{"rebase": {"rebase", n}}
+			cmds[c.ID] = map[string]Steps{"rebase": {{"rebase", n}}}
 		case pr.CIStatus == depmerger.CIStatusPassing && pr.Approved:
 			c.Status = "approved, CI passing"
 			c.Actions = []Action{{ID: "merge", Label: "Merge it"}}
-			cmds[c.ID] = map[string][]string{"merge": {"merge", n}}
+			cmds[c.ID] = map[string]Steps{"merge": {{"merge", n}}}
 		case pr.CIStatus == depmerger.CIStatusPassing:
 			c.Status = "CI passing"
-			c.Actions = []Action{{ID: "approve", Label: "Approve"}, {ID: "merge", Label: "Merge it"}}
-			cmds[c.ID] = map[string][]string{"approve": {"approve", n}, "merge": {"merge", n}}
+			// Merging needs an approval: one press does both, approving
+			// then merging, and merge still checks CI is green first.
+			c.Actions = []Action{{ID: "approve-merge", Label: "Approve and merge"}}
+			cmds[c.ID] = map[string]Steps{"approve-merge": {{"approve", n}, {"merge", n}}}
 		case pr.CIStatus == depmerger.CIStatusFailing && pr.RunAttempt >= maxRetries:
 			// Re-running again won't help: it's work, not a button.
 			c.Status = fmt.Sprintf("CI failing after %d runs: needs a look", pr.RunAttempt)
@@ -165,7 +170,7 @@ func buildDeps(o *Offers, st *state.Config) {
 			}
 			c.Checks = failingChecks(pr.FailingChecks)
 			c.Actions = []Action{{ID: "retry", Label: "Re-run CI"}}
-			cmds[c.ID] = map[string][]string{"retry": {"retry", n}}
+			cmds[c.ID] = map[string]Steps{"retry": {{"retry", n}}}
 		default:
 			continue // CI running or unknown: nothing to do yet
 		}
@@ -181,7 +186,7 @@ func buildCherryPicks(o *Offers, st *state.Config, exe, configFile string) {
 	prs := slices.Clone(st.CherryPicks.TrackedPRs)
 	slices.SortFunc(prs, func(a, b cmd.TrackedPR) int { return a.Number - b.Number })
 	var quick, manual []Card
-	cmds := map[string]map[string][]string{}
+	cmds := map[string]map[string]Steps{}
 	for _, pr := range prs {
 		branches := make([]string, 0, len(pr.Branches))
 		for b := range pr.Branches {
@@ -213,12 +218,12 @@ func buildCherryPicks(o *Offers, st *state.Config, exe, configFile string) {
 				case cmd.CIStatusPassing:
 					c.Status = fmt.Sprintf("#%d CI passing", bs.PR.Number)
 					c.Actions = []Action{{ID: "merge", Label: "Merge it"}}
-					cmds[id] = map[string][]string{"merge": {"merge", n, branch}}
+					cmds[id] = map[string]Steps{"merge": {{"merge", n, branch}}}
 				case cmd.CIStatusFailing:
 					c.Status = fmt.Sprintf("#%d CI failing", bs.PR.Number)
 					c.Checks = failingChecks(bs.PR.FailingChecks)
 					c.Actions = []Action{{ID: "retry", Label: "Re-run CI"}}
-					cmds[id] = map[string][]string{"retry": {"retry", n, branch}}
+					cmds[id] = map[string]Steps{"retry": {{"retry", n, branch}}}
 				case cmd.CIStatusPending, cmd.CIStatusUnknown:
 					continue // CI running or unknown: nothing to do yet
 				}
