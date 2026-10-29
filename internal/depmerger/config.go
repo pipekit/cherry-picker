@@ -45,7 +45,10 @@ type TrackedPR struct {
 	FailingChecks []string `yaml:"failing_checks,omitempty"` // Names of failing CI checks (only populated when CI is failing)
 	Mergeable     *bool    `yaml:"mergeable,omitempty"`      // Whether GitHub can cleanly merge; only tracked while CI is passing, nil = unknown
 	Approved      bool     `yaml:"approved,omitempty"`
-	Merged        bool     `yaml:"merged"`
+	// RebaseRequested means Renovate's rebase box is ticked: a rebase was
+	// asked for and Renovate hasn't acted on it yet.
+	RebaseRequested bool `yaml:"rebase_requested,omitempty"`
+	Merged          bool `yaml:"merged"`
 }
 
 // HasConflicts reports whether the PR is known to be unmergeable (merge

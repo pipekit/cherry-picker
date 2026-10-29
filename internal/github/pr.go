@@ -307,16 +307,17 @@ func (c *Client) GetPRWithDetailsNoDCOFilter(ctx context.Context, number int) (*
 	}
 
 	return &PR{
-		Number:        pr.GetNumber(),
-		Title:         pr.GetTitle(),
-		URL:           pr.GetHTMLURL(),
-		SHA:           sha,
-		State:         pr.GetState(),
-		Merged:        pr.MergedAt != nil,
-		Mergeable:     pr.Mergeable,
-		CIStatus:      ciResult.Status,
-		RunAttempt:    ciResult.RunAttempt,
-		FailingChecks: ciResult.FailingChecks,
+		Number:          pr.GetNumber(),
+		Title:           pr.GetTitle(),
+		URL:             pr.GetHTMLURL(),
+		SHA:             sha,
+		State:           pr.GetState(),
+		Merged:          pr.MergedAt != nil,
+		Mergeable:       pr.Mergeable,
+		CIStatus:        ciResult.Status,
+		RunAttempt:      ciResult.RunAttempt,
+		FailingChecks:   ciResult.FailingChecks,
+		RebaseRequested: RenovateRebaseRequested(pr.GetBody()),
 	}, nil
 }
 

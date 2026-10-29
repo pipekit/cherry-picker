@@ -65,7 +65,10 @@ func displayPRStatus(w io.Writer, pr TrackedPR, config *Config, execPath, config
 	} else {
 		switch pr.CIStatus {
 		case CIStatusPassing:
-			if pr.HasConflicts() {
+			if pr.HasConflicts() && pr.RebaseRequested {
+				fmt.Fprintf(w, "  Status: ✅ CI passing, ⚠️ merge conflicts, rebase requested: waiting on Renovate\n")
+				fmt.Fprintf(w, "  💡 %s%s rebase %d (asks again)\n", execPath, configFlag, pr.Number)
+			} else if pr.HasConflicts() {
 				fmt.Fprintf(w, "  Status: ✅ CI passing, ⚠️ merge conflicts\n")
 				fmt.Fprintf(w, "  💡 %s%s rebase %d\n", execPath, configFlag, pr.Number)
 			} else if pr.Approved {

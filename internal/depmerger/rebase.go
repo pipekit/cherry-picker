@@ -54,9 +54,9 @@ func rebaseSinglePR(ctx context.Context, client *github.Client, pr *TrackedPR) e
 		return fmt.Errorf("failed to request rebase for PR #%d: %w", pr.Number, err)
 	}
 
-	// Mergeability is unknown until Renovate rebases and the next fetch
-	// re-checks it; clearing it stops status suggesting another rebase.
-	pr.Mergeable = nil
+	// Still conflicting until Renovate acts; the next fetch reads the box
+	// back, and sees the rebase once Renovate has pushed it.
+	pr.RebaseRequested = true
 	fmt.Printf("Requested Renovate rebase for PR #%d\n", pr.Number)
 	return nil
 }

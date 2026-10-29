@@ -16,6 +16,7 @@ func testState() *state.Config {
 		{Number: 5, Title: "bump a", CIStatus: depmerger.CIStatusFailing, RunAttempt: 2, FailingChecks: []string{"e2e", "Lint"}},
 		{Number: 4, Title: "bump b", CIStatus: depmerger.CIStatusPassing, Mergeable: new(true)},
 		{Number: 3, Title: "bump c", CIStatus: depmerger.CIStatusPassing, Mergeable: new(false)},
+		{Number: 8, Title: "bump h", CIStatus: depmerger.CIStatusPassing, Mergeable: new(false), RebaseRequested: true},
 		{Number: 2, Title: "bump d", CIStatus: depmerger.CIStatusPassing, Approved: true},
 		{Number: 1, Title: "bump e", CIStatus: depmerger.CIStatusPending},
 		{Number: 6, Title: "bump f", Merged: true},
@@ -46,11 +47,17 @@ func ids(cards []deck.Card) []string {
 func TestDeps(t *testing.T) {
 	o := deck.Build(testState(), "/bin/cherry-picker", "/home/me/cp.yaml")
 	pre := "github-com-argoproj-argo-workflows-pull-"
-	want := []string{pre + "2", pre + "4", pre + "3", pre + "5", pre + "7"} // merge, approve+merge, rebase, retry, needs a look
+	want := []string{pre + "2", pre + "4", pre + "3", pre + "8", pre + "5", pre + "7"} // merge, approve+merge, rebase, rebase asked, retry, needs a look
 	if got := ids(o.Deps); !slices.Equal(got, want) {
 		t.Fatalf("deps = %v\nwant %v", got, want)
 	}
-	if c := o.Deps[3]; c.Status != "CI failing after 2 runs" || c.Note != "" || c.Link != "https://github.com/argoproj/argo-workflows/pull/5" ||
+	if c := o.Deps[3]; c.Status != "rebase requested, waiting on Renovate" || len(c.Actions) != 1 || c.Actions[0].Label != "Ask again" {
+		t.Errorf("rebase-requested card = %+v", c)
+	}
+	if steps, ok := o.Command(pre+"8", "rebase"); !ok || len(steps) != 1 || !slices.Equal(steps[0], []string{"rebase", "8"}) {
+		t.Errorf("ask again 8 = %v %v", steps, ok)
+	}
+	if c := o.Deps[4]; c.Status != "CI failing after 2 runs" || c.Note != "" || c.Link != "https://github.com/argoproj/argo-workflows/pull/5" ||
 		!slices.Equal(c.Checks, []deck.Check{{Name: "e2e"}, {Name: "Lint", Critical: true}}) {
 		t.Errorf("failing card = %+v", c)
 	}
@@ -66,7 +73,7 @@ func TestDeps(t *testing.T) {
 			t.Errorf("unapproved card still offers %s on its own", a)
 		}
 	}
-	if c := o.Deps[4]; len(c.Actions) != 0 || c.Status != "CI failing after 3 runs: needs a look" {
+	if c := o.Deps[5]; len(c.Actions) != 0 || c.Status != "CI failing after 3 runs: needs a look" {
 		t.Errorf("thrice-failed card = %+v", c)
 	}
 	if _, ok := o.Command(pre+"2", "approve"); ok {

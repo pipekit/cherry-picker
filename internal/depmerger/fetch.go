@@ -50,17 +50,19 @@ func RefreshDeps(ctx context.Context, client *github.Client, config *Config) err
 			existing.FailingChecks = prDetails.FailingChecks
 			existing.Mergeable = resolveMergeable(ctx, client, prDetails)
 			existing.Approved = approved
+			existing.RebaseRequested = prDetails.RebaseRequested
 			updatedCount++
 		} else {
 			config.TrackedPRs = append(config.TrackedPRs, TrackedPR{
-				Number:        prDetails.Number,
-				Title:         prDetails.Title,
-				CIStatus:      ParseCIStatus(prDetails.CIStatus),
-				RunAttempt:    prDetails.RunAttempt,
-				FailingChecks: prDetails.FailingChecks,
-				Mergeable:     resolveMergeable(ctx, client, prDetails),
-				Approved:      approved,
-				Merged:        false,
+				Number:          prDetails.Number,
+				Title:           prDetails.Title,
+				CIStatus:        ParseCIStatus(prDetails.CIStatus),
+				RunAttempt:      prDetails.RunAttempt,
+				FailingChecks:   prDetails.FailingChecks,
+				Mergeable:       resolveMergeable(ctx, client, prDetails),
+				Approved:        approved,
+				RebaseRequested: prDetails.RebaseRequested,
+				Merged:          false,
 			})
 			newCount++
 			fmt.Printf("  Added: #%d %s\n", prDetails.Number, prDetails.Title)

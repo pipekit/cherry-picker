@@ -15,6 +15,9 @@ type PR struct {
 	RunAttempt    int      // Maximum run_attempt from workflow runs (1 = first run, 2 = one retry, etc.)
 	FailingChecks []string // Names of failing CI checks (only populated when CIStatus is "failing")
 	CherryPickFor []string // Target branches extracted from cherry-pick/* labels
+	// RebaseRequested means the PR is Renovate's and its rebase/retry box is
+	// ticked: a rebase was asked for and Renovate hasn't acted on it yet.
+	RebaseRequested bool
 }
 
 // ClosedWithoutMerge reports whether the PR was closed without being merged.

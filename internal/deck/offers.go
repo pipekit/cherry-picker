@@ -144,6 +144,12 @@ func buildDeps(o *Offers, st *state.Config) {
 			Kind: "oss", Effort: "light", Link: prURL(st, pr.Number),
 		}
 		switch {
+		case pr.CIStatus == depmerger.CIStatusPassing && pr.HasConflicts() && pr.RebaseRequested:
+			// Asked already, and Renovate hasn't acted: asking again unticks
+			// and re-ticks its box, so it runs again.
+			c.Status = "rebase requested, waiting on Renovate"
+			c.Actions = []Action{{ID: "rebase", Label: "Ask again"}}
+			cmds[c.ID] = map[string]Steps{"rebase": {{"rebase", n}}}
 		case pr.CIStatus == depmerger.CIStatusPassing && pr.HasConflicts():
 			c.Status = "merge conflicts"
 			c.Actions = []Action{{ID: "rebase", Label: "Ask Renovate to rebase"}}
