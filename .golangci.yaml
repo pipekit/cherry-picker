@@ -426,13 +426,20 @@ linters:
         - name: unhandled-error
           severity: warning
           disabled: false
+          # Calls whose errors don't matter: printing to the terminal, and
+          # strings.Builder / bytes.Buffer writes, which are documented never
+          # to fail. Newer revive no longer exempts the latter by itself.
           arguments:
+            - "fmt\\.Print"
             - "fmt\\.Printf"
             - "fmt\\.Println"
+            - "fmt\\.Fprint"
             - "fmt\\.Fprintf"
             - "fmt\\.Fprintln"
             - ".*\\.Close"
             - ".*\\.Flush"
+            - "strings\\.Builder\\.Write.*"
+            - "bytes\\.Buffer\\.Write.*"
         # https://github.com/mgechev/revive/blob/master/RULES_DESCRIPTIONS.md#unnecessary-stmt
         - name: unnecessary-stmt
           severity: warning
