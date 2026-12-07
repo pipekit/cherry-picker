@@ -87,21 +87,15 @@ func (c *Client) searchPRs(ctx context.Context, query string) ([]PR, error) {
 				continue
 			}
 
-			var sha string
-			if issue.PullRequestLinks != nil && issue.PullRequestLinks.URL != nil {
-				prNum := issue.GetNumber()
-				slog.Debug("GitHub API: Getting PR details", "org", extractOrgFromIssue(issue), "repo", extractRepoFromIssue(issue), "pr", prNum)
-				pr, _, err := c.client.PullRequests.Get(ctx, extractOrgFromIssue(issue), extractRepoFromIssue(issue), prNum)
-				if err == nil && pr.MergeCommitSHA != nil {
-					sha = pr.GetMergeCommitSHA()
-				}
-			}
-
+			// No SHA: the search results carry none, and fetching each PR
+			// for its merge commit cost one request per result (every
+			// cherry-pick-labelled PR ever merged) on every refresh, which
+			// tripped GitHub's secondary rate limit. Nothing that reads
+			// these results uses it; pick fetches the one PR it needs.
 			allPRs = append(allPRs, PR{
 				Number:        issue.GetNumber(),
 				Title:         issue.GetTitle(),
 				URL:           issue.GetHTMLURL(),
-				SHA:           sha,
 				Merged:        issue.ClosedAt != nil,
 				CIStatus:      "unknown",
 				CherryPickFor: cherryPickBranches,
@@ -130,25 +124,6 @@ func extractCherryPickBranchesFromLabels(labels []*github.Label) []string {
 		}
 	}
 	return branches
-}
-
-// extractOrgFromIssue extracts org from issue repository URL
-func extractOrgFromIssue(issue *github.Issue) string {
-	if issue.Repository == nil {
-		return ""
-	}
-	if issue.Repository.Owner == nil {
-		return ""
-	}
-	return issue.Repository.Owner.GetLogin()
-}
-
-// extractRepoFromIssue extracts repo name from issue
-func extractRepoFromIssue(issue *github.Issue) string {
-	if issue.Repository == nil {
-		return ""
-	}
-	return issue.Repository.GetName()
 }
 
 // GetOpenPRs fetches open PRs targeting the specified branch

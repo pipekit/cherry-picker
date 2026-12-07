@@ -193,35 +193,34 @@ func updateAllTrackedPRs(ctx context.Context, config *cmd.Config, client *github
 			slog.Info("Checking tracked PR", "pr", trackedPR.Number, "branch", branch)
 
 			if cherryPick, cpExists := existingByBranch[branch]; cpExists {
-				newStatus := determineBranchStatus(ctx, cherryPick, config, client, trackedPR)
+				newStatus, fetched := determineBranchStatus(ctx, cherryPick, config, client, trackedPR)
 				if currentStatus.Status != newStatus.Status ||
 					(newStatus.PR != nil && (currentStatus.PR == nil || currentStatus.PR.Number != newStatus.PR.Number)) {
 					trackedPR.Branches[branch] = newStatus
 					updated = true
 					slog.Info("Updated branch status", "pr", trackedPR.Number, "branch", branch,
 						"old_status", currentStatus.Status, "new_status", newStatus.Status)
-				} else if currentStatus.Status == cmd.BranchStatusPicked && currentStatus.PR != nil {
-					prDetails, err := client.GetPRWithDetails(ctx, currentStatus.PR.Number)
-					if err == nil {
-						changed := false
-						if currentStatus.PR.CIStatus != cmd.ParseCIStatus(prDetails.CIStatus) {
-							currentStatus.PR.CIStatus = cmd.ParseCIStatus(prDetails.CIStatus)
-							changed = true
-						}
-						if currentStatus.PR.RunAttempt != prDetails.RunAttempt {
-							currentStatus.PR.RunAttempt = prDetails.RunAttempt
-							changed = true
-						}
-						// Update failing checks (only relevant when CI is failing)
-						if !slicesEqual(currentStatus.PR.FailingChecks, prDetails.FailingChecks) {
-							currentStatus.PR.FailingChecks = prDetails.FailingChecks
-							changed = true
-						}
-						if changed {
-							trackedPR.Branches[branch] = currentStatus
-							updated = true
-							slog.Info("Cherry-pick PR CI status updated", "pr", trackedPR.Number, "branch", branch, "ci_status", currentStatus.PR.CIStatus)
-						}
+				} else if fetched && currentStatus.Status == cmd.BranchStatusPicked && currentStatus.PR != nil && newStatus.PR != nil {
+					// Same PR, still picked: take its CI from the details
+					// just fetched rather than fetching them again.
+					changed := false
+					if currentStatus.PR.CIStatus != newStatus.PR.CIStatus {
+						currentStatus.PR.CIStatus = newStatus.PR.CIStatus
+						changed = true
+					}
+					if currentStatus.PR.RunAttempt != newStatus.PR.RunAttempt {
+						currentStatus.PR.RunAttempt = newStatus.PR.RunAttempt
+						changed = true
+					}
+					// Update failing checks (only relevant when CI is failing)
+					if !slicesEqual(currentStatus.PR.FailingChecks, newStatus.PR.FailingChecks) {
+						currentStatus.PR.FailingChecks = newStatus.PR.FailingChecks
+						changed = true
+					}
+					if changed {
+						trackedPR.Branches[branch] = currentStatus
+						updated = true
+						slog.Info("Cherry-pick PR CI status updated", "pr", trackedPR.Number, "branch", branch, "ci_status", currentStatus.PR.CIStatus)
 					}
 				}
 			} else {
@@ -243,10 +242,12 @@ func isPRTracked(config *cmd.Config, prNumber int) bool {
 	return false
 }
 
-// determineBranchStatus determines the status for a branch based on cherry-pick PR info
-func determineBranchStatus(ctx context.Context, cherryPick github.CherryPickPR, _ *cmd.Config, client *github.Client, trackedPR *cmd.TrackedPR) cmd.BranchStatus {
+// determineBranchStatus determines the status for a branch based on cherry-pick
+// PR info. The bool reports whether the cherry-pick PR's details were read from
+// GitHub, so its CI fields are live rather than placeholders.
+func determineBranchStatus(ctx context.Context, cherryPick github.CherryPickPR, _ *cmd.Config, client *github.Client, trackedPR *cmd.TrackedPR) (cmd.BranchStatus, bool) {
 	if cherryPick.Failed {
-		return cmd.BranchStatus{Status: cmd.BranchStatusFailed}
+		return cmd.BranchStatus{Status: cmd.BranchStatusFailed}, false
 	}
 
 	prDetails, err := client.GetPRWithDetails(ctx, cherryPick.Number)
@@ -260,10 +261,10 @@ func determineBranchStatus(ctx context.Context, cherryPick github.CherryPickPR, 
 				CIStatus:   "unknown",
 				RunAttempt: 0,
 			},
-		}
+		}, false
 	}
 
-	return pickPRBranchStatus(prDetails)
+	return pickPRBranchStatus(prDetails), true
 }
 
 // pickPRBranchStatus maps a cherry-pick PR's GitHub state onto a branch

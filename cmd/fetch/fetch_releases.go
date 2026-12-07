@@ -83,6 +83,10 @@ func updateReleasedStatus(ctx context.Context, config *cmd.Config, client *githu
 	// Track which branches we've checked (to update last checked release)
 	branchesChecked := make(map[string]string) // branch -> latest release checked
 
+	// Every merged PR on a branch walks the same releases: compare each pair
+	// of tags once, not once per PR.
+	compare := cachedCompare(client)
+
 	// Now check each PR against the releases for its branches
 	for i := range config.TrackedPRs {
 		trackedPR := &config.TrackedPRs[i]
@@ -109,7 +113,7 @@ func updateReleasedStatus(ctx context.Context, config *cmd.Config, client *githu
 			}
 
 			// Check if this cherry-pick PR's commit is in any unchecked release
-			if isInRelease(ctx, client, br.uncheckedReleases, br.lastChecked, trackedPR.Number) {
+			if isInRelease(ctx, compare, br.uncheckedReleases, br.lastChecked, trackedPR.Number) {
 				slog.Info("Cherry-pick found in release", "pr", trackedPR.Number, "branch", branchName, "cherry_pick_pr", branchStatus.PR.Number)
 				branchStatus.Status = cmd.BranchStatusReleased
 				trackedPR.Branches[branchName] = branchStatus
@@ -172,15 +176,37 @@ func filterReleasesForBranch(releases []github.Release, branchName string) []git
 	return filtered
 }
 
+// compareFunc returns the commits between two tags.
+type compareFunc func(ctx context.Context, oldTag, newTag string) ([]github.Commit, error)
+
+// cachedCompare wraps client.GetCommitsBetweenTags so each pair of tags is
+// fetched from GitHub at most once; errors are not cached.
+func cachedCompare(client *github.Client) compareFunc {
+	type pair struct{ from, to string }
+	cache := make(map[pair][]github.Commit)
+	return func(ctx context.Context, oldTag, newTag string) ([]github.Commit, error) {
+		key := pair{oldTag, newTag}
+		if commits, ok := cache[key]; ok {
+			return commits, nil
+		}
+		commits, err := client.GetCommitsBetweenTags(ctx, oldTag, newTag)
+		if err != nil {
+			return nil, err
+		}
+		cache[key] = commits
+		return commits, nil
+	}
+}
+
 // isInRelease checks if a cherry-pick PR is included in any release
-func isInRelease(ctx context.Context, client *github.Client, releases []github.Release, lastChecked string, originalPRNumber int) bool {
+func isInRelease(ctx context.Context, compare compareFunc, releases []github.Release, lastChecked string, originalPRNumber int) bool {
 	// For each release, check if it's on the target branch
 	for i := 0; i < len(releases)-1; i++ {
 		currentRelease := releases[i]
 		previousRelease := releases[i+1]
 
 		// Get commits between these two releases
-		commits, err := client.GetCommitsBetweenTags(ctx, previousRelease.TagName, currentRelease.TagName)
+		commits, err := compare(ctx, previousRelease.TagName, currentRelease.TagName)
 		if err != nil {
 			slog.Warn("Failed to get commits between tags", "from", previousRelease.TagName, "to", currentRelease.TagName, "error", err)
 			continue
@@ -201,7 +227,7 @@ func isInRelease(ctx context.Context, client *github.Client, releases []github.R
 		oldestRelease := releases[len(releases)-1]
 		// Use lastChecked as the starting point if available, otherwise start from beginning
 		fromTag := lastChecked
-		commits, err := client.GetCommitsBetweenTags(ctx, fromTag, oldestRelease.TagName)
+		commits, err := compare(ctx, fromTag, oldestRelease.TagName)
 		if err == nil {
 			for _, commit := range commits {
 				if isCherryPickCommit(commit, originalPRNumber) {

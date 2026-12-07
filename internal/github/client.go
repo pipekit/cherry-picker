@@ -3,6 +3,8 @@ package github
 
 import (
 	"context"
+	"net/http"
+	"sync/atomic"
 
 	"github.com/google/go-github/v80/github"
 	"golang.org/x/oauth2"
@@ -10,9 +12,31 @@ import (
 
 // Client wraps the GitHub API client with repository context
 type Client struct {
-	client *github.Client
-	org    string
-	repo   string
+	client   *github.Client
+	org      string
+	repo     string
+	requests *atomic.Int64 // HTTP requests sent; shared with WithRepository copies
+}
+
+// countingTransport counts the requests that pass through it.
+type countingTransport struct {
+	base http.RoundTripper
+	n    *atomic.Int64
+}
+
+// RoundTrip counts the request and passes it on.
+func (t countingTransport) RoundTrip(r *http.Request) (*http.Response, error) {
+	t.n.Add(1)
+	return t.base.RoundTrip(r)
+}
+
+// Requests returns how many HTTP requests this client has sent to GitHub, so
+// callers can log what a refresh cost. Zero for a client not made by NewClient.
+func (c *Client) Requests() int64 {
+	if c.requests == nil {
+		return 0
+	}
+	return c.requests.Load()
 }
 
 // paginatedList handles paginated list operations
@@ -44,17 +68,21 @@ func NewClient(ctx context.Context, token string) *Client {
 		&oauth2.Token{AccessToken: token},
 	)
 	tc := oauth2.NewClient(ctx, ts)
+	n := new(atomic.Int64)
+	tc.Transport = countingTransport{base: tc.Transport, n: n}
 
 	return &Client{
-		client: github.NewClient(tc),
+		client:   github.NewClient(tc),
+		requests: n,
 	}
 }
 
 // WithRepository returns a new client with org/repo context set
 func (c *Client) WithRepository(org, repo string) *Client {
 	return &Client{
-		client: c.client,
-		org:    org,
-		repo:   repo,
+		client:   c.client,
+		org:      org,
+		repo:     repo,
+		requests: c.requests,
 	}
 }
