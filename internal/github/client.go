@@ -16,6 +16,8 @@ type Client struct {
 	org      string
 	repo     string
 	requests *atomic.Int64 // HTTP requests sent; shared with WithRepository copies
+	// notModified counts the requests GitHub answered with a 304; shared likewise.
+	notModified *atomic.Int64
 }
 
 // countingTransport counts the requests that pass through it.
@@ -37,6 +39,16 @@ func (c *Client) Requests() int64 {
 		return 0
 	}
 	return c.requests.Load()
+}
+
+// NotModified returns how many of those requests GitHub answered with a 304:
+// nothing had changed, so they cost no primary rate limit. Zero for a client
+// not made by NewClient.
+func (c *Client) NotModified() int64 {
+	if c.notModified == nil {
+		return 0
+	}
+	return c.notModified.Load()
 }
 
 // paginatedList handles paginated list operations
@@ -69,20 +81,23 @@ func NewClient(ctx context.Context, token string) *Client {
 	)
 	tc := oauth2.NewClient(ctx, ts)
 	n := new(atomic.Int64)
-	tc.Transport = countingTransport{base: tc.Transport, n: n}
+	notModified := new(atomic.Int64)
+	tc.Transport = newETagTransport(countingTransport{base: tc.Transport, n: n}, etagCacheBytes, notModified)
 
 	return &Client{
-		client:   github.NewClient(tc),
-		requests: n,
+		client:      github.NewClient(tc),
+		requests:    n,
+		notModified: notModified,
 	}
 }
 
 // WithRepository returns a new client with org/repo context set
 func (c *Client) WithRepository(org, repo string) *Client {
 	return &Client{
-		client:   c.client,
-		org:      org,
-		repo:     repo,
-		requests: c.requests,
+		client:      c.client,
+		org:         org,
+		repo:        repo,
+		requests:    c.requests,
+		notModified: c.notModified,
 	}
 }

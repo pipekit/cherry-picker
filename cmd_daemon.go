@@ -101,7 +101,7 @@ func runDaemon(parent context.Context, configFile string, interval time.Duration
 // swallowed so the daemon keeps running; the next tick self-heals from GitHub.
 func daemonTick(ctx context.Context, client *github.Client, configFile string) {
 	start := time.Now()
-	requestsBefore := client.Requests()
+	requestsBefore, notModifiedBefore := client.Requests(), client.NotModified()
 	slog.Info("tick starting")
 
 	snap, err := state.Load(configFile)
@@ -122,5 +122,7 @@ func daemonTick(ctx context.Context, client *github.Client, configFile string) {
 		slog.Warn("tick: refresh had errors", "error", refreshErr)
 	}
 
-	slog.Info("tick complete", "duration", time.Since(start).String(), "github_requests", client.Requests()-requestsBefore)
+	slog.Info("tick complete", "duration", time.Since(start).String(),
+		"github_requests", client.Requests()-requestsBefore,
+		"not_modified", client.NotModified()-notModifiedBefore)
 }

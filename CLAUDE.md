@@ -63,6 +63,7 @@ make clean
 - DCO check filtering (ignores DCO status when determining CI health)
 - Creates PRs, merges with squash method, retries failed workflows
 - Supports semantic versioning tags and commit comparisons
+- Every GET is conditional (`etag_cache.go`): an unchanged resource comes back as a 304, which costs no primary rate limit, and the kept answer is replayed. It always asks GitHub, so reads are never stale. In memory only, so it pays off in the daemon, whose tick logs `github_requests` and `not_modified`
 
 **internal/commands/**: Common utilities for command implementation (base command struct, validation helpers, etc.)
 
